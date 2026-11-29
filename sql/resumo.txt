@@ -30,13 +30,13 @@ lead | 2
 lead_nota | 0
 lifecycle_abandoned_artifacts | 0
 messages | 0
-messages_2026_11_24 | 0
-messages_2026_11_25 | 0
 messages_2026_11_26 | 0
 messages_2026_11_27 | 0
 messages_2026_11_28 | 0
 messages_2026_11_29 | 0
 messages_2026_11_30 | 0
+messages_2026_12_01 | 0
+messages_2026_12_02 | 0
 mfa_amr_claims | 33
 mfa_challenges | 0
 mfa_factors | 0
@@ -61,7 +61,7 @@ peso_atual_backup | 46
 posicao | 1158
 rebalanceamento | 1537
 referencia | 11
-refresh_tokens | 475
+refresh_tokens | 476
 regra | 80
 resumo | 119
 retorno_dia | 9235
