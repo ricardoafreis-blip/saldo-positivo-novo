@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict prM5lqRREugVorFc9zUc6chfmuDsro6qPeD1vh5QvQoLn9V5K4hduewJEUYqagE
+\restrict DXw2vmcLEFYDbZBKHGDm2OEUk4ImOysEgYG9FYlHQlskseiuGr88u6yfH576y6L
 
 -- Dumped from database version 17.6
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg26.04+1)
@@ -1427,6 +1427,35 @@ $$;
 
 
 --
+-- Name: estado_papel(real, real, real, real); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.estado_papel(p_m1 real, p_m2 real, p_m3 real, p_fech real) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select case
+    when p_m1 is null or p_m2 is null or p_fech is null then null
+    when p_m3 is null then case when p_m1 >= p_m2 then 'alta_sem' else 'baixa_sem' end
+    when p_m1 >= p_m2 and p_m2 >= p_m3 then
+      case when p_fech >= p_m1 then 'alta_max'
+           when p_fech >= p_m3 then 'alta_realiza'
+           else 'saida_alta' end
+    when p_m1 < p_m2 and p_m2 < p_m3 then
+      case when p_fech <= p_m1 then 'baixa_max'
+           when p_fech <= p_m3 then 'baixa_realiza'
+           else 'saida_baixa' end
+    when p_m1 < p_m2 and p_m1 >= p_m3 and p_m2 >= p_m3 then
+      case when p_fech >= p_m3 then 'saida_alta' else 'saida_alta_ind' end
+    when p_m1 >= p_m2 and p_m1 < p_m3 and p_m2 < p_m3 then
+      case when p_fech <= p_m3 then 'saida_baixa' else 'saida_baixa_ind' end
+    when p_fech >= greatest(p_m1, p_m2, p_m3) then 'virando_alta'
+    when p_fech <= least(p_m1, p_m2, p_m3)    then 'virando_baixa'
+    else case when p_m1 >= p_m3 then 'indef_alta' else 'indef_baixa' end
+  end
+$$;
+
+
+--
 -- Name: fechar_ciclo(bigint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1868,6 +1897,32 @@ begin
   get diagnostics n = row_count;
   return n;
 end $$;
+
+
+--
+-- Name: grupo_estado(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.grupo_estado(p_e text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select case p_e
+    when 'alta_max'        then 'alta'
+    when 'alta_realiza'    then 'alta'
+    when 'alta_sem'        then 'alta'
+    when 'saida_alta'      then 'saindo_alta'
+    when 'saida_alta_ind'  then 'saindo_alta'
+    when 'virando_alta'    then 'virando'
+    when 'virando_baixa'   then 'virando'
+    when 'indef_alta'      then 'indefinido'
+    when 'indef_baixa'     then 'indefinido'
+    when 'saida_baixa'     then 'saindo_baixa'
+    when 'saida_baixa_ind' then 'saindo_baixa'
+    when 'baixa_realiza'   then 'baixa'
+    when 'baixa_max'       then 'baixa'
+    when 'baixa_sem'       then 'baixa'
+  end
+$$;
 
 
 --
@@ -2884,6 +2939,469 @@ $$;
 
 
 --
+-- Name: relatorio_diario(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.relatorio_diario(p_janela text DEFAULT 'mes'::text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_ref  date;
+  v_jan  text;
+  v_txt  text;
+  v_b    text;
+  v_ibov real;
+  v_at   int;
+  v_nov  int;
+  v_va   text;
+  v_vd   text;
+  r      record;
+begin
+  select max(x.data) into v_ref from retorno_dia x;
+  if v_ref is null then return 'sem pregão apurado'; end if;
+
+  v_jan := case p_janela
+             when 'semana'    then 'da semana'
+             when 'mes'       then 'do mês'
+             when 'trimestre' then 'do trimestre'
+             when 'ano'       then 'do ano'
+           end;
+  if v_jan is null then
+    raise exception 'janela inválida: % (use semana, mes, trimestre ou ano)', p_janela;
+  end if;
+
+  v_txt := '*Saldo Positivo*' || E'\n'
+        || 'Fechamento de ' || to_char(v_ref, 'DD/MM/YYYY');
+
+  ----------------------------------------------------------------- o dia
+  select o.valor into v_ibov
+    from oscilacao o where o.data = v_ref and o.ativo = 'IBOV';
+  if v_ibov is not null then
+    v_txt := v_txt || E'\n\n' || '*O dia*' || E'\n'
+          || 'Ibovespa ' || replace(trim(to_char(v_ibov * 100, 'S990.00')), '.', ',') || '%';
+  end if;
+
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct desc) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'acao'
+           where o.data = v_ref order by o.valor desc limit 5) x;
+  if v_b is not null then v_txt := v_txt || E'\n' || 'Altas: ' || v_b; end if;
+
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'acao'
+           where o.data = v_ref order by o.valor limit 5) x;
+  if v_b is not null then v_txt := v_txt || E'\n' || 'Baixas: ' || v_b; end if;
+
+  --------------------------------------------------------------- setores
+  select string_agg(rf.nome || ' ' ||
+           replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%',
+           ' · ' order by o.valor desc) into v_b
+    from oscilacao o
+    join referencia rf on rf.ativo = o.ativo
+   where o.data = v_ref and o.ativo <> 'IBOV';
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*Setores*' || E'\n' || v_b;
+  end if;
+
+  ------------------------------------------------------------ screening
+  for r in
+    select u.tipo, count(*) as tot,
+           count(*) filter (where g.grupo = 'alta')         as c_alta,
+           count(*) filter (where g.grupo = 'saindo_alta')  as c_sa,
+           count(*) filter (where g.grupo = 'virando')      as c_v,
+           count(*) filter (where g.grupo = 'indefinido')   as c_i,
+           count(*) filter (where g.grupo = 'saindo_baixa') as c_sb,
+           count(*) filter (where g.grupo = 'baixa')        as c_b
+      from barra b
+      join universo u on u.ativo = b.ativo and u.tipo in ('acao','bdr')
+      cross join lateral (select grupo_estado(
+             estado_papel(b.m1, b.m2, b.m3, b.fechamento)) as grupo) g
+     where b.data = v_ref and g.grupo is not null
+     group by u.tipo order by u.tipo
+  loop
+    v_txt := v_txt || E'\n\n'
+          || '*Screening — ' || case when r.tipo = 'acao' then 'ações' else 'BDR' end || '*'
+          || E'\n' || 'Em alta ' || r.c_alta || ' · Saindo da alta ' || r.c_sa
+          || ' · Virando ' || r.c_v
+          || E'\n' || 'Sem tendência ' || r.c_i || ' · Saindo da baixa ' || r.c_sb
+          || ' · Em baixa ' || r.c_b
+          || E'\n' || 'De ' || r.tot || ' acompanhados.';
+  end loop;
+
+  ------------------------------------------------------------ bdr do dia
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct desc) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'bdr'
+           where o.data = v_ref order by o.valor desc limit 5) x;
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*BDR do dia*' || E'\n' || 'Altas: ' || v_b;
+  end if;
+
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'bdr'
+           where o.data = v_ref order by o.valor limit 5) x;
+  if v_b is not null then v_txt := v_txt || E'\n' || 'Baixas: ' || v_b; end if;
+
+  --------------------------------------------------------------- volume
+  with ult as (
+    select b.ativo, b.data, b.volume, b.fechamento, b.m1, b.m2, b.m3,
+           avg(b.volume) over (partition by b.ativo order by b.data
+                               rows between 90 preceding and 1 preceding) as mm
+      from barra b where b.data <= v_ref
+  ),
+  x as (
+    select u2.tipo, t.ativo, t.volume,
+           t.volume / nullif(t.mm, 0) as mult, o.valor as pct,
+           rotulo_estado(estado_papel(t.m1, t.m2, t.m3, t.fechamento)) as estado
+      from ult t
+      join universo u2 on u2.ativo = t.ativo
+      left join oscilacao o on o.ativo = t.ativo and o.data = v_ref
+     where t.data = v_ref and t.mm > 0 and t.volume > 0
+  ),
+  y as (
+    select x.*,
+           replace(trim(to_char(x.mult, 'FM990.00')), '.', ',') || '×' as f_mult,
+           case when x.volume >= 1e9
+                  then 'R$ ' || replace(trim(to_char(x.volume / 1e9, 'FM990.0')), '.', ',') || ' bi'
+                when x.volume >= 1e6
+                  then 'R$ ' || replace(trim(to_char(x.volume / 1e6, 'FM990.0')), '.', ',') || ' mi'
+                when x.volume >= 1e3
+                  then 'R$ ' || replace(trim(to_char(x.volume / 1e3, 'FM990.0')), '.', ',') || ' mil'
+                else 'R$ ' || trim(to_char(x.volume, 'FM990')) end as f_vol,
+           case when x.pct is null then '—'
+                else replace(trim(to_char(x.pct * 100, 'S990.00')), '.', ',') || '%'
+           end as f_pct
+      from x where x.mult >= 2
+  )
+  select
+    (select string_agg(z.ativo || '  ' || z.f_mult || ' · ' || z.f_vol || ' · '
+                       || z.f_pct || ' · ' || coalesce(z.estado, '—'),
+                       E'\n' order by z.mult desc)
+       from (select * from y where tipo = 'acao' order by mult desc limit 6) z),
+    (select string_agg(z.ativo || '  ' || z.f_mult || ' · ' || z.f_vol || ' · '
+                       || z.f_pct || ' · ' || coalesce(z.estado, '—'),
+                       E'\n' order by z.mult desc)
+       from (select * from y where tipo = 'bdr' order by mult desc limit 6) z)
+    into v_va, v_vd;
+
+  if coalesce(v_va, v_vd) is not null then
+    v_txt := v_txt || E'\n\n' || '*Volume fora do normal*' || E'\n'
+          || 'Múltiplo da média de 90 pregões · volume · dia · estado';
+    if v_va is not null then v_txt := v_txt || E'\n\n' || 'Ações' || E'\n' || v_va; end if;
+    if v_vd is not null then v_txt := v_txt || E'\n\n' || 'BDR'   || E'\n' || v_vd; end if;
+  end if;
+
+  ------------------------------------------------------------ carteiras
+  select string_agg(z.bloco, E'\n\n' order by z.ord) into v_b
+    from (
+      select rot.ord, rot.titulo,
+             '*' || rot.titulo || '*' || E'\n' ||
+             string_agg(m.posicao || '. ' || m.nome || ' — ' ||
+               case m.regua
+                 when 'sharpe' then replace(trim(to_char(m.valor, 'S990.00')), '.', ',')
+                 when 'geral'  then 'soma ' || round(m.valor)::text
+                 else replace(trim(to_char(m.valor * 100, 'S990.00')), '.', ',') || '%'
+               end, E'\n' order by m.posicao) as bloco
+        from melhores(p_janela, 'individual') m
+        join (values ('rentabilidade', 1, 'Rentabilidade'),
+                     ('sharpe',        2, 'Sharpe'),
+                     ('queda',         3, 'Menor queda'),
+                     ('geral',         4, 'Geral')) rot(regua, ord, titulo)
+          on rot.regua = m.regua
+       group by rot.ord, rot.titulo
+    ) z;
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*Carteiras — melhores ' || v_jan || '*'
+          || E'\n\n' || v_b;
+  end if;
+
+  ---------------------------------------------------------------- times
+  select string_agg(z.bloco, E'\n\n' order by z.ord) into v_b
+    from (
+      select rot.ord, rot.titulo,
+             '*' || rot.titulo || '*' || E'\n' ||
+             string_agg(m.posicao || '. ' || m.nome || ' — ' ||
+               case m.regua
+                 when 'sharpe' then replace(trim(to_char(m.valor, 'S990.00')), '.', ',')
+                 when 'geral'  then 'soma ' || round(m.valor)::text
+                 else replace(trim(to_char(m.valor * 100, 'S990.00')), '.', ',') || '%'
+               end, E'\n' order by m.posicao) as bloco
+        from melhores(p_janela, 'time') m
+        join (values ('rentabilidade', 1, 'Rentabilidade'),
+                     ('sharpe',        2, 'Sharpe'),
+                     ('queda',         3, 'Menor queda'),
+                     ('geral',         4, 'Geral')) rot(regua, ord, titulo)
+          on rot.regua = m.regua
+       group by rot.ord, rot.titulo
+    ) z;
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*Times — melhores ' || v_jan || '*'
+          || E'\n\n' || v_b;
+  end if;
+
+  ----------------------------------------------------------------- site
+  select count(*) filter (where c.ativa),
+         count(*) filter (where c.ativa and c.criada_em >= v_ref - 7)
+    into v_at, v_nov from carteira c;
+  if v_at is not null then
+    v_txt := v_txt || E'\n\n' || '*O site*' || E'\n'
+          || v_at || ' carteiras em disputa · ' || v_nov || ' novas na semana';
+  end if;
+
+  v_txt := v_txt || E'\n\n' || 'Não é previsão nem recomendação.';
+  return v_txt;
+end;
+$_$;
+
+
+--
+-- Name: relatorio_diario(text, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.relatorio_diario(p_janela text DEFAULT 'mes'::text, p_corte_mi numeric DEFAULT 1) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_ref  date;
+  v_jan  text;
+  v_txt  text;
+  v_b    text;
+  v_ibov real;
+  v_at   int;
+  v_nov  int;
+  v_va   text;
+  v_vd   text;
+  v_corte real := (p_corte_mi * 1e6)::real;
+  r      record;
+begin
+  select max(x.data) into v_ref from retorno_dia x;
+  if v_ref is null then return 'sem pregão apurado'; end if;
+
+  v_jan := case p_janela
+             when 'semana'    then 'da semana'
+             when 'mes'       then 'do mês'
+             when 'trimestre' then 'do trimestre'
+             when 'ano'       then 'do ano'
+           end;
+  if v_jan is null then
+    raise exception 'janela inválida: % (use semana, mes, trimestre ou ano)', p_janela;
+  end if;
+
+  v_txt := '*Saldo Positivo*' || E'\n'
+        || 'Fechamento de ' || to_char(v_ref, 'DD/MM/YYYY');
+
+  ----------------------------------------------------------------- o dia
+  select o.valor into v_ibov
+    from oscilacao o where o.data = v_ref and o.ativo = 'IBOV';
+  if v_ibov is not null then
+    v_txt := v_txt || E'\n\n' || '*O dia*' || E'\n'
+          || 'Ibovespa ' || replace(trim(to_char(v_ibov * 100, 'S990.00')), '.', ',') || '%';
+  end if;
+
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct desc) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'acao'
+           where o.data = v_ref and coalesce(u.liquidez, 0) >= v_corte
+           order by o.valor desc limit 5) x;
+  if v_b is not null then v_txt := v_txt || E'\n' || 'Altas: ' || v_b; end if;
+
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'acao'
+           where o.data = v_ref and coalesce(u.liquidez, 0) >= v_corte
+           order by o.valor limit 5) x;
+  if v_b is not null then v_txt := v_txt || E'\n' || 'Baixas: ' || v_b; end if;
+
+  --------------------------------------------------------------- setores
+  select string_agg(rf.nome || ' ' ||
+           replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%',
+           ' · ' order by o.valor desc) into v_b
+    from oscilacao o
+    join referencia rf on rf.ativo = o.ativo
+   where o.data = v_ref and o.ativo <> 'IBOV';
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*Setores*' || E'\n' || v_b;
+  end if;
+
+  ------------------------------------------------------------ screening
+  for r in
+    select u.tipo, count(*) as tot,
+           count(*) filter (where g.grupo = 'alta')         as c_alta,
+           count(*) filter (where g.grupo = 'saindo_alta')  as c_sa,
+           count(*) filter (where g.grupo = 'virando')      as c_v,
+           count(*) filter (where g.grupo = 'indefinido')   as c_i,
+           count(*) filter (where g.grupo = 'saindo_baixa') as c_sb,
+           count(*) filter (where g.grupo = 'baixa')        as c_b
+      from barra b
+      join universo u on u.ativo = b.ativo and u.tipo in ('acao','bdr')
+      cross join lateral (select grupo_estado(
+             estado_papel(b.m1, b.m2, b.m3, b.fechamento)) as grupo) g
+     where b.data = v_ref and g.grupo is not null
+     group by u.tipo order by u.tipo
+  loop
+    v_txt := v_txt || E'\n\n'
+          || '*Screening — ' || case when r.tipo = 'acao' then 'ações' else 'BDR' end || '*'
+          || E'\n' || 'Em alta ' || r.c_alta || ' · Saindo da alta ' || r.c_sa
+          || ' · Virando ' || r.c_v
+          || E'\n' || 'Sem tendência ' || r.c_i || ' · Saindo da baixa ' || r.c_sb
+          || ' · Em baixa ' || r.c_b
+          || E'\n' || 'De ' || r.tot || ' acompanhados.';
+  end loop;
+
+  ------------------------------------------------------------ bdr do dia
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct desc) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'bdr'
+           where o.data = v_ref and coalesce(u.liquidez, 0) >= v_corte
+           order by o.valor desc limit 5) x;
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*BDR do dia*' || E'\n' || 'Altas: ' || v_b;
+  end if;
+
+  select string_agg(x.ativo || ' ' || x.fmt, ' · ' order by x.pct) into v_b
+    from (select o.ativo, o.valor as pct,
+                 replace(trim(to_char(o.valor * 100, 'S990.00')), '.', ',') || '%' as fmt
+            from oscilacao o
+            join universo u on u.ativo = o.ativo and u.tipo = 'bdr'
+           where o.data = v_ref and coalesce(u.liquidez, 0) >= v_corte
+           order by o.valor limit 5) x;
+  if v_b is not null then v_txt := v_txt || E'\n' || 'Baixas: ' || v_b; end if;
+
+  --------------------------------------------------------------- volume
+  with ult as (
+    select b.ativo, b.data, b.volume, b.fechamento, b.m1, b.m2, b.m3,
+           avg(b.volume) over (partition by b.ativo order by b.data
+                               rows between 90 preceding and 1 preceding) as mm
+      from barra b where b.data <= v_ref
+  ),
+  x as (
+    select u2.tipo, t.ativo, t.volume,
+           t.volume / nullif(t.mm, 0) as mult, o.valor as pct,
+           rotulo_estado(estado_papel(t.m1, t.m2, t.m3, t.fechamento)) as estado
+      from ult t
+      join universo u2 on u2.ativo = t.ativo
+      left join oscilacao o on o.ativo = t.ativo and o.data = v_ref
+     where t.data = v_ref and t.mm > 0 and t.volume > 0
+       and coalesce(u2.liquidez, 0) >= v_corte
+  ),
+  y as (
+    select x.*,
+           replace(trim(to_char(x.mult, 'FM990.00')), '.', ',') || '×' as f_mult,
+           case when x.volume >= 1e9
+                  then 'R$ ' || replace(trim(to_char(x.volume / 1e9, 'FM990.0')), '.', ',') || ' bi'
+                when x.volume >= 1e6
+                  then 'R$ ' || replace(trim(to_char(x.volume / 1e6, 'FM990.0')), '.', ',') || ' mi'
+                when x.volume >= 1e3
+                  then 'R$ ' || replace(trim(to_char(x.volume / 1e3, 'FM990.0')), '.', ',') || ' mil'
+                else 'R$ ' || trim(to_char(x.volume, 'FM990')) end as f_vol,
+           case when x.pct is null then '—'
+                else replace(trim(to_char(x.pct * 100, 'S990.00')), '.', ',') || '%'
+           end as f_pct
+      from x where x.mult >= 2
+  )
+  select
+    (select string_agg(z.ativo || '  ' || z.f_mult || ' · ' || z.f_vol || ' · '
+                       || z.f_pct || ' · ' || coalesce(z.estado, '—'),
+                       E'\n' order by z.mult desc)
+       from (select * from y where tipo = 'acao' order by mult desc limit 6) z),
+    (select string_agg(z.ativo || '  ' || z.f_mult || ' · ' || z.f_vol || ' · '
+                       || z.f_pct || ' · ' || coalesce(z.estado, '—'),
+                       E'\n' order by z.mult desc)
+       from (select * from y where tipo = 'bdr' order by mult desc limit 6) z)
+    into v_va, v_vd;
+
+  if coalesce(v_va, v_vd) is not null then
+    v_txt := v_txt || E'\n\n' || '*Volume fora do normal*' || E'\n'
+          || 'Múltiplo da média de 90 pregões · volume · dia · estado';
+    if v_va is not null then v_txt := v_txt || E'\n\n' || 'Ações' || E'\n' || v_va; end if;
+    if v_vd is not null then v_txt := v_txt || E'\n\n' || 'BDR'   || E'\n' || v_vd; end if;
+  end if;
+
+  ------------------------------------------------------------ carteiras
+  select string_agg(z.bloco, E'\n\n' order by z.ord) into v_b
+    from (
+      select rot.ord, rot.titulo,
+             '*' || rot.titulo || '*' || E'\n' ||
+             string_agg(m.posicao || '. ' || m.nome || ' — ' ||
+               case m.regua
+                 when 'sharpe' then replace(trim(to_char(m.valor, 'S990.00')), '.', ',')
+                 when 'geral'  then 'soma ' || round(m.valor)::text
+                 else replace(trim(to_char(m.valor * 100, 'S990.00')), '.', ',') || '%'
+               end, E'\n' order by m.posicao) as bloco
+        from melhores(p_janela, 'individual') m
+        join (values ('rentabilidade', 1, 'Rentabilidade'),
+                     ('sharpe',        2, 'Sharpe'),
+                     ('queda',         3, 'Menor queda'),
+                     ('geral',         4, 'Geral')) rot(regua, ord, titulo)
+          on rot.regua = m.regua
+       group by rot.ord, rot.titulo
+    ) z;
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*Carteiras — melhores ' || v_jan || '*'
+          || E'\n\n' || v_b;
+  end if;
+
+  ---------------------------------------------------------------- times
+  select string_agg(z.bloco, E'\n\n' order by z.ord) into v_b
+    from (
+      select rot.ord, rot.titulo,
+             '*' || rot.titulo || '*' || E'\n' ||
+             string_agg(m.posicao || '. ' || m.nome || ' — ' ||
+               case m.regua
+                 when 'sharpe' then replace(trim(to_char(m.valor, 'S990.00')), '.', ',')
+                 when 'geral'  then 'soma ' || round(m.valor)::text
+                 else replace(trim(to_char(m.valor * 100, 'S990.00')), '.', ',') || '%'
+               end, E'\n' order by m.posicao) as bloco
+        from melhores(p_janela, 'time') m
+        join (values ('rentabilidade', 1, 'Rentabilidade'),
+                     ('sharpe',        2, 'Sharpe'),
+                     ('queda',         3, 'Menor queda'),
+                     ('geral',         4, 'Geral')) rot(regua, ord, titulo)
+          on rot.regua = m.regua
+       group by rot.ord, rot.titulo
+    ) z;
+  if v_b is not null then
+    v_txt := v_txt || E'\n\n' || '*Times — melhores ' || v_jan || '*'
+          || E'\n\n' || v_b;
+  end if;
+
+  ----------------------------------------------------------------- site
+  select count(*) filter (where c.ativa),
+         count(*) filter (where c.ativa and c.criada_em >= v_ref - 7)
+    into v_at, v_nov from carteira c;
+  if v_at is not null then
+    v_txt := v_txt || E'\n\n' || '*O site*' || E'\n'
+          || v_at || ' carteiras em disputa · ' || v_nov || ' novas na semana';
+  end if;
+
+  v_txt := v_txt || E'\n\n'
+        || 'Destaques acima de R$ '
+        || replace(trim(to_char(p_corte_mi, 'FM990.0')), '.', ',') || ' MM de giro.'
+        || E'\n' || 'Não é previsão nem recomendação.';
+  return v_txt;
+end;
+$_$;
+
+
+--
 -- Name: renomear_carteira(bigint, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3091,6 +3609,32 @@ begin
   get diagnostics n = row_count;
   return n;
 end $$;
+
+
+--
+-- Name: rotulo_estado(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.rotulo_estado(p_e text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select case p_e
+    when 'alta_max'        then 'fortíssima alta'
+    when 'alta_realiza'    then 'realizando na alta'
+    when 'alta_sem'        then 'alta · sem o institucional'
+    when 'saida_alta'      then 'possível saída da alta'
+    when 'saida_alta_ind'  then 'saindo da alta · indefinido'
+    when 'virando_alta'    then 'virando para alta'
+    when 'indef_alta'      then 'sem tendência'
+    when 'indef_baixa'     then 'sem tendência'
+    when 'virando_baixa'   then 'virando para baixa'
+    when 'saida_baixa'     then 'possível saída da baixa'
+    when 'saida_baixa_ind' then 'saindo da baixa · indefinido'
+    when 'baixa_realiza'   then 'realizando na baixa'
+    when 'baixa_max'       then 'fortíssima baixa'
+    when 'baixa_sem'       then 'baixa · sem o institucional'
+  end
+$$;
 
 
 --
@@ -7502,5 +8046,5 @@ CREATE POLICY voto_por ON public.voto FOR INSERT TO authenticated WITH CHECK (((
 -- PostgreSQL database dump complete
 --
 
-\unrestrict prM5lqRREugVorFc9zUc6chfmuDsro6qPeD1vh5QvQoLn9V5K4hduewJEUYqagE
+\unrestrict DXw2vmcLEFYDbZBKHGDm2OEUk4ImOysEgYG9FYlHQlskseiuGr88u6yfH576y6L
 
