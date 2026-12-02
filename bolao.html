@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:light;
 --bg:#ffffff;--ink:#0f1a14;--mut:#5b6a61;--line:#dfe6e1;--card:#f4f7f5;
---grn:#0b6b3a;--red:#c8102e;--lib:#e3f1e8;--pre:#eef6e2;--sul:#e6eefb;--z4:#fde7ea}
+--grn:#0b6b3a;--red:#c8102e;--lib:#e3f1e8;--pre:#eef6e2;--sul:#e6eefb;--z4:#fde7ea;--gold:#fff4d6}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
@@ -17,8 +17,12 @@ h1{font:700 clamp(30px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6
 h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .sub{color:var(--mut);margin:0 0 18px;font-size:15px}
 .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline}
+.who{font-size:15px;color:var(--mut)}
 .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:420px}
+.box label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.box input{width:100%;height:44px;font:16px Barlow,sans-serif;padding:0 10px;border:1px solid var(--line);border-radius:8px}
 .games{display:grid;gap:8px}
 .g{display:grid;grid-template-columns:minmax(0,1fr) 52px 14px 52px minmax(0,1fr);align-items:center;gap:6px;
 background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
@@ -36,10 +40,6 @@ button.pri{background:var(--grn);border-color:var(--grn);color:#fff}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:2px solid var(--grn);outline-offset:2px}
 .msg{font-size:14px;font-weight:600}.ok{color:var(--grn)}.err{color:var(--red)}
-.dados{margin-top:14px;background:var(--card);border:2px solid var(--grn);border-radius:12px;padding:16px}
-.dados label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-.dados input{width:100%;height:44px;font:16px Barlow,sans-serif;padding:0 10px;border:1px solid var(--line);border-radius:8px}
-.feito{margin-top:14px;background:var(--lib);border-left:5px solid var(--grn);border-radius:0 10px 10px 0;padding:12px 14px}
 .sum{border-left:5px solid var(--red);background:var(--z4);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:14px}
 .sum b{font-family:"Barlow Condensed",sans-serif;font-size:20px}.sum p{margin:4px 0 0;font-size:15px}
 .scroll{overflow-x:auto}
@@ -52,6 +52,7 @@ td.pts{font:700 18px "Barlow Condensed",sans-serif}
 tr.lib td.pos{background:var(--lib)}tr.pre td.pos{background:var(--pre)}tr.sul td.pos{background:var(--sul)}
 tr.z4{background:var(--z4)}tr.z4 td.pos{color:var(--red)}
 tr.cut td{border-bottom:2px dashed var(--red)}
+tr.eu{background:var(--gold);font-weight:600}
 .mv{font-size:13px;font-weight:600;margin-left:6px}.up{color:var(--grn)}.dn{color:var(--red)}
 .note{font-size:13px;color:var(--mut);margin-top:12px}
 .sec{margin-top:32px}
@@ -62,54 +63,54 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 <div class="band">
   <div class="top">
     <h1>Bolão da última rodada do Brasileirão</h1>
-    <a href="/" class="note">Saldo Positivo</a>
+    <div class="who" id="who"></div>
   </div>
   <p class="sub">Dê seu palpite nos 10 jogos de quarta, 2/12, às 21h30. Os palpites fecham quando a bola rola. Placar cravado vale 10 pontos; acertar quem vence (ou o empate) vale 5.</p>
 
-  <div class="grid">
-    <section>
-      <h2>Seus palpites</h2>
-      <div class="games" id="games"></div>
-      <div class="tools">
-        <button class="pri" id="salvar" type="button">Salvar palpites</button>
-        <span class="msg" id="msgSalvar"></span>
-      </div>
-
-      <form id="dados" class="dados hide">
-        <h2>Ponha aqui seus dados para registrar seu palpite</h2>
-        <label for="dNome">Nome</label><input id="dNome" required maxlength="60" autocomplete="name">
-        <label for="dEmail">E-mail</label><input id="dEmail" type="email" required autocomplete="email">
-        <label for="dTel">WhatsApp com DDD</label><input id="dTel" required inputmode="tel" maxlength="20" placeholder="31 98888-7777" autocomplete="tel">
-        <p class="note">No ranking aparece só o primeiro nome e a inicial do sobrenome. Para trocar o palpite até 21h30, salve de novo com o mesmo e-mail.</p>
-        <div class="tools"><button class="pri" type="submit" id="btReg">Registrar meu palpite</button><span class="msg" id="msgReg"></span></div>
-      </form>
-
-      <div id="feito" class="feito hide"></div>
-    </section>
-
-    <section>
-      <h2>Como a tabela fica com o seu palpite</h2>
-      <div class="sum" id="sum"></div>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>#</th><th class="l">Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr></thead>
-          <tbody id="tb"></tbody>
-        </table>
-      </div>
-      <p class="note">Tabela de partida: classificação antes da 38ª rodada. Desempate: pontos, vitórias, saldo, gols pró (confronto direto não calculado). Atlético-MG e Vasco têm um jogo atrasado que não entra aqui.</p>
-    </section>
+  <div id="login" class="box hide">
+    <h2>Entre com a sua conta do Saldo Positivo</h2>
+    <form id="fLogin">
+      <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required>
+      <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+      <div class="tools"><button class="pri" type="submit">Entrar</button><span class="msg" id="msgLogin"></span></div>
+    </form>
+    <p class="note">Ainda não tem conta? <a href="/">Crie no Saldo Positivo</a> e volte para esta página.</p>
   </div>
 
-  <section class="sec">
-    <div class="top"><h2>Ranking do bolão</h2><button id="atualizar" type="button">Atualizar</button></div>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>#</th><th class="l">Participante</th><th>Pontos</th><th>Placares cravados</th><th>Vencedor certo</th></tr></thead>
-        <tbody id="rk"></tbody>
-      </table>
+  <div id="app" class="hide">
+    <div class="grid">
+      <section>
+        <h2>Seus palpites</h2>
+        <div class="games" id="games"></div>
+        <div class="tools">
+          <button class="pri" id="salvar" type="button">Salvar palpites</button>
+          <span class="msg" id="msgSalvar"></span>
+        </div>
+      </section>
+      <section>
+        <h2>Como a tabela fica com o seu palpite</h2>
+        <div class="sum" id="sum"></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>#</th><th class="l">Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr></thead>
+            <tbody id="tb"></tbody>
+          </table>
+        </div>
+        <p class="note">Tabela de partida: classificação antes da 38ª rodada. Desempate: pontos, vitórias, saldo, gols pró (confronto direto não calculado). Atlético-MG e Vasco têm um jogo atrasado que não entra aqui.</p>
+      </section>
     </div>
-    <p class="note" id="rkNote"></p>
-  </section>
+
+    <section class="sec">
+      <div class="top"><h2>Ranking do bolão</h2><button id="atualizar" type="button">Atualizar</button></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th class="l">Participante</th><th>Pontos</th><th>Placares cravados</th><th>Vencedor certo</th><th>Palpites</th></tr></thead>
+          <tbody id="rk"></tbody>
+        </table>
+      </div>
+      <p class="note" id="rkNote"></p>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -130,7 +131,7 @@ const zone = p => p <= 5 ? "lib" : p <= 7 ? "pre" : p <= 13 ? "sul" : p >= 17 ? 
 const cmp = (a, b) => b.pts - a.pts || b.v - a.v || b.sg - a.sg || b.gp - a.gp;
 const tied = (a, b) => a.pts === b.pts && a.v === b.v && a.sg === b.sg && a.gp === b.gp;
 
-let sb = null, jogos = [];
+let sb = null, user = null, jogos = [];
 
 function tabela(results) {
   const m = {};
@@ -149,6 +150,11 @@ const basePos = {};
 tabela([]).forEach((t, i) => basePos[t.n] = i + 1);
 
 const fechado = j => Date.now() >= new Date(j.inicio).getTime();
+const pontosJogo = (j, gm, gv) => {
+  if (j.gols_m == null || j.gols_v == null || gm === "" || gv === "") return null;
+  if (+gm === j.gols_m && +gv === j.gols_v) return 10;
+  return Math.sign(gm - gv) === Math.sign(j.gols_m - j.gols_v) ? 5 : 0;
+};
 
 function lerPalpites() {
   const out = [];
@@ -178,100 +184,111 @@ function desenharTabela() {
   $("sum").innerHTML = html;
 }
 
-function desenharJogos() {
-  // O que estiver digitado tem prioridade quando a lista é redesenhada.
+function desenharJogos(meus) {
+  // O que estiver digitado na tela e ainda não salvo tem prioridade sobre o banco.
   const tela = {};
   for (const j of jogos) {
     const h = $("h" + j.id), a = $("a" + j.id);
-    if (h && a) tela[j.id] = {gm: h.value, gv: a.value};
+    if (h && a && !h.disabled && (h.value !== "" || a.value !== "")) tela[j.id] = {gm: h.value, gv: a.value};
   }
   $("games").innerHTML = jogos.map(j => {
-    const p = tela[j.id] || {gm: "", gv: ""};
+    const p = tela[j.id] || meus[j.id] || {};
     const dis = fechado(j) ? " disabled" : "";
+    const gm = p.gm ?? "", gv = p.gv ?? "";
     let res = "";
-    if (j.gols_m != null && j.gols_v != null) res = `<div class="res">Resultado oficial: <b>${esc(j.gols_m)} × ${esc(j.gols_v)}</b></div>`;
-    else if (fechado(j)) res = `<div class="res">Palpites encerrados — aguardando o placar oficial</div>`;
+    if (j.gols_m != null && j.gols_v != null) {
+      const pts = pontosJogo(j, gm, gv);
+      res = `<div class="res">Resultado: <b>${j.gols_m} × ${j.gols_v}</b>${pts == null ? " — sem palpite" : ` — você fez <b>${pts}</b> ponto${pts === 1 ? "" : "s"}`}</div>`;
+    } else if (fechado(j)) {
+      res = `<div class="res">Palpites encerrados — aguardando o placar oficial</div>`;
+    }
     return `<div class="g" id="g${j.id}"><span class="t r">${esc(j.mandante)}</span>` +
-      `<input id="h${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(p.gm)}" aria-label="Gols ${esc(j.mandante)}"${dis}>` +
+      `<input id="h${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(gm)}" aria-label="Gols ${esc(j.mandante)}"${dis}>` +
       `<span class="x">×</span>` +
-      `<input id="a${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(p.gv)}" aria-label="Gols ${esc(j.visitante)}"${dis}>` +
+      `<input id="a${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(gv)}" aria-label="Gols ${esc(j.visitante)}"${dis}>` +
       `<span class="t">${esc(j.visitante)}</span>${res}</div>`;
   }).join("");
-  const aberto = jogos.length > 0 && jogos.every(j => !fechado(j));
+  const aberto = jogos.some(j => !fechado(j));
   $("salvar").disabled = !aberto;
-  if (!aberto && jogos.length) { $("msgSalvar").textContent = "Palpites encerrados."; $("msgSalvar").className = "msg"; $("dados").classList.add("hide"); }
+  if (!aberto) $("msgSalvar").textContent = "Palpites encerrados.";
   desenharTabela();
 }
 
 async function carregarRanking() {
-  const {data, error} = await sb.rpc("bolao_placar", {p_rodada: RODADA});
+  const {data, error} = await sb.rpc("bolao_ranking", {p_rodada: RODADA});
   if (error) { $("rk").innerHTML = ""; $("rkNote").textContent = "Não consegui carregar o ranking: " + error.message; return; }
   const comPlacar = jogos.filter(j => j.gols_m != null && j.gols_v != null).length;
   $("rk").innerHTML = (data || []).map(r =>
-    `<tr><td class="pos">${esc(r.pos)}</td><td class="l">${esc(r.nome)}</td>` +
-    `<td class="pts">${esc(r.pontos)}</td><td>${esc(r.cravados)}</td><td>${esc(r.acertos)}</td></tr>`).join("");
+    `<tr class="${r.eu ? "eu" : ""}"><td class="pos">${esc(r.pos)}</td><td class="l">${esc(r.apelido)}</td>` +
+    `<td class="pts">${esc(r.pontos)}</td><td>${esc(r.cravados)}</td><td>${esc(r.acertos)}</td><td>${esc(r.palpites)}</td></tr>`).join("");
   $("rkNote").textContent = (data && data.length ? `${data.length} participante${data.length === 1 ? "" : "s"}. ` : "Ninguém palpitou ainda. ") +
-    `${comPlacar} de ${jogos.length} jogos com placar oficial. Empate em pontos: fica na frente quem cravou mais placares.`;
+    `${comPlacar} de ${jogos.length} jogos com placar oficial lançado. Empate em pontos: fica na frente quem cravou mais placares.`;
 }
 
 async function carregar() {
-  const {data, error} = await sb.from("bolao_jogo").select("id,mandante,visitante,inicio,gols_m,gols_v").eq("rodada", RODADA).order("id");
-  if (error) { $("msgSalvar").textContent = "Erro ao carregar os jogos: " + error.message; $("msgSalvar").className = "msg err"; return; }
-  jogos = data || [];
-  desenharJogos();
+  const {data: js, error: e1} = await sb.from("bolao_jogo").select("*").eq("rodada", RODADA).order("id");
+  if (e1) { $("msgSalvar").textContent = "Erro ao carregar os jogos: " + e1.message; $("msgSalvar").className = "msg err"; return; }
+  jogos = js || [];
+  const {data: ps, error: e2} = await sb.from("bolao_palpite").select("jogo_id,gm,gv").eq("usuario_id", user.id);
+  if (e2) { $("msgSalvar").textContent = "Erro ao carregar seus palpites: " + e2.message; $("msgSalvar").className = "msg err"; }
+  const meus = {};
+  for (const p of ps || []) meus[p.jogo_id] = p;
+  desenharJogos(meus);
   await carregarRanking();
 }
 
-function pedirDados() {
-  const m = $("msgSalvar");
-  const pal = lerPalpites();
-  if (pal.length < jogos.length) {
-    m.textContent = `Faltam ${jogos.length - pal.length} jogo${jogos.length - pal.length === 1 ? "" : "s"}: preencha os ${jogos.length} placares.`;
-    m.className = "msg err"; return;
-  }
-  m.textContent = ""; $("feito").classList.add("hide");
-  $("dados").classList.remove("hide");
-  $("dNome").focus();
+async function salvar() {
+  const msg = $("msgSalvar");
+  const rows = lerPalpites()
+    .filter(p => { const j = jogos.find(x => x.id === p.id); return j && !fechado(j); })
+    .map(p => ({usuario_id: user.id, jogo_id: p.id, gm: p.gh, gv: p.ga, atualizado_em: new Date().toISOString()}));
+  if (!rows.length) { msg.textContent = "Preencha pelo menos um placar completo."; msg.className = "msg err"; return; }
+  $("salvar").disabled = true; msg.textContent = "Salvando…"; msg.className = "msg";
+  const {error} = await sb.from("bolao_palpite").upsert(rows, {onConflict: "usuario_id,jogo_id"});
+  $("salvar").disabled = false;
+  if (error) { msg.textContent = "Não salvou: " + error.message; msg.className = "msg err"; return; }
+  msg.textContent = `${rows.length} palpite${rows.length === 1 ? "" : "s"} salvo${rows.length === 1 ? "" : "s"}.`; msg.className = "msg ok";
+  carregarRanking();
 }
 
-async function registrar(ev) {
-  ev.preventDefault();
-  const m = $("msgReg"), bt = $("btReg");
-  const pal = lerPalpites();
-  if (pal.length < jogos.length) { m.textContent = "Preencha os 10 placares."; m.className = "msg err"; return; }
-  const palpites = {};
-  for (const p of pal) palpites[p.id] = [p.gh, p.ga];
-  bt.disabled = true; m.textContent = "Registrando…"; m.className = "msg";
-  const {error} = await sb.rpc("bolao_registrar", {
-    p_nome: $("dNome").value.trim(), p_email: $("dEmail").value.trim(),
-    p_telefone: $("dTel").value.trim(), p_palpites: palpites, p_rodada: RODADA
-  });
-  bt.disabled = false;
-  if (error) { m.textContent = error.message; m.className = "msg err"; return; }
-  m.textContent = "";
-  $("dados").classList.add("hide");
-  $("feito").innerHTML = `<b>Palpite registrado, ${esc($("dNome").value.trim().split(/\s+/)[0])}!</b><br>` +
-    `Para trocar até 21h30, mude os placares e salve de novo com o mesmo e-mail. Depois dos jogos, volte aqui para ver o ranking.`;
-  $("feito").classList.remove("hide");
-  carregarRanking();
+async function entrou(u) {
+  user = u;
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  const {data: pf} = await sb.from("perfil").select("apelido").eq("id", u.id).maybeSingle();
+  $("who").innerHTML = `Você: <strong>${esc(pf && pf.apelido ? pf.apelido : u.email)}</strong> · <a href="/">voltar ao site</a>`;
+  await carregar();
+}
+
+function saiu() {
+  user = null;
+  $("app").classList.add("hide"); $("login").classList.remove("hide"); $("who").textContent = "";
 }
 
 window.__iniciarBolao = async function (cliente) {
   sb = cliente;
   $("games").addEventListener("input", desenharTabela);
-  $("salvar").addEventListener("click", pedirDados);
-  $("dados").addEventListener("submit", registrar);
+  $("salvar").addEventListener("click", salvar);
   $("atualizar").addEventListener("click", carregar);
-  await carregar();
+  $("fLogin").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const m = $("msgLogin"); m.textContent = "Entrando…"; m.className = "msg";
+    const {data, error} = await sb.auth.signInWithPassword({email: $("email").value.trim(), password: $("senha").value});
+    if (error) { m.textContent = "E-mail ou senha não conferem."; m.className = "msg err"; return; }
+    m.textContent = "";
+    entrou(data.user);
+  });
+  const {data} = await sb.auth.getSession();
+  if (data && data.session) entrou(data.session.user); else saiu();
 };
 }
 </script>
 <script type="module">
-// Mesmo projeto e mesma chave pública do site. Sem login: a página não guarda sessão.
+// Mesmo projeto e mesma chave pública do index: a sessão de quem já está
+// logado no site vale aqui também (mesmo domínio, mesmo armazenamento).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const URL = "https://ixoucxcbategvjfdgmti.supabase.co";
 const CHAVE = "sb_publishable_p45Gm13xcRkIAMhR_tfkrg_LJHOGTja";
-window.__iniciarBolao(createClient(URL, CHAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }));
+window.__iniciarBolao(createClient(URL, CHAVE));
 </script>
 </body>
 </html>
