@@ -39,6 +39,10 @@ button:focus-visible{outline:2px solid var(--grn);outline-offset:2px}
 .dados{margin-top:14px;background:var(--card);border:2px solid var(--grn);border-radius:12px;padding:16px}
 .dados label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 .dados input{width:100%;height:44px;font:16px Barlow,sans-serif;padding:0 10px;border:1px solid var(--line);border-radius:8px}
+.aviso{margin-top:12px;padding:12px 14px;border-radius:10px;background:#fff4d6;border:1px solid #e9c46a;color:var(--ink);font-size:15px}
+.aviso b{color:var(--red)}
+.aviso.ok{background:var(--lib);border-color:var(--grn)}.aviso.ok b{color:var(--grn)}
+.aviso:empty{display:none}
 .feito{margin-top:14px;background:var(--lib);border-left:5px solid var(--grn);border-radius:0 10px 10px 0;padding:12px 14px}
 .sum{border-left:5px solid var(--red);background:var(--z4);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:14px}
 .sum b{font-family:"Barlow Condensed",sans-serif;font-size:20px}.sum p{margin:4px 0 0;font-size:15px}
@@ -72,12 +76,10 @@ tr.cut td{border-bottom:2px dashed var(--red)}
     <section>
       <h2>Seus palpites</h2>
       <div class="games" id="games"></div>
-      <div class="tools">
-        <button class="pri" id="salvar" type="button">Salvar palpites</button>
-        <span class="msg" id="msgSalvar"></span>
-      </div>
+      <div class="aviso" id="aviso"></div>
+      <p class="msg" id="msgSalvar"></p>
 
-      <div id="dados" class="dados hide">
+      <div id="dados" class="dados">
         <h2>Ponha aqui seus dados para registrar seu palpite</h2>
 
         <form id="fNovo">
@@ -208,6 +210,8 @@ function desenharTabela() {
   html += `<p>${pal.length} de ${jogos.length} jogos com palpite. Remo e Chapecoense já estão rebaixados. Fica no 16º: <strong>${esc(t[15].n)}</strong>.</p>`;
   if (tied(t[15], t[16])) html += `<p class="err">${esc(t[15].n)} e ${esc(t[16].n)} empatam em pontos, vitórias, saldo e gols pró: decide o confronto direto, que esta página não calcula.</p>`;
   $("sum").innerHTML = html;
+  atualizarAviso();
+  if (!encerrado) salvarLocal();
 }
 
 function desenharJogos() {
@@ -216,6 +220,7 @@ function desenharJogos() {
   for (const j of jogos) {
     const h = $("h" + j.id), a = $("a" + j.id);
     if (h && a) tela[j.id] = {gm: h.value, gv: a.value};
+    else if (inicial && Array.isArray(inicial[j.id])) tela[j.id] = {gm: String(inicial[j.id][0]), gv: String(inicial[j.id][1])};
   }
   $("games").innerHTML = jogos.map(j => {
     const p = tela[j.id] || {gm: "", gv: ""};
@@ -229,9 +234,8 @@ function desenharJogos() {
       `<input id="a${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(p.gv)}" aria-label="Gols ${esc(j.visitante)}"${dis}>` +
       `<span class="t">${esc(j.visitante)}</span>${res}</div>`;
   }).join("");
-  const aberto = jogos.length > 0 && jogos.every(j => !fechado(j));
-  $("salvar").disabled = !aberto;
-  if (!aberto && jogos.length) { $("msgSalvar").textContent = "Palpites encerrados."; $("msgSalvar").className = "msg"; $("dados").classList.add("hide"); }
+  encerrado = jogos.length > 0 && jogos.some(j => fechado(j));
+  if (encerrado) $("dados").classList.add("hide");
   desenharTabela();
 }
 
@@ -293,25 +297,60 @@ async function carregar() {
   await Promise.all([carregarRanking(), carregarConsenso()]);
 }
 
-function pedirDados() {
-  const m = $("msgSalvar");
-  const pal = lerPalpites();
-  if (pal.length < jogos.length) {
-    m.textContent = `Faltam ${jogos.length - pal.length} jogo${jogos.length - pal.length === 1 ? "" : "s"}: preencha os ${jogos.length} placares.`;
-    m.className = "msg err"; return;
+// Quem já está logado no site (mesmo domínio, mesma sessão).
+let logado = null;        // {email, apelido}
+let encerrado = false;    // jogos já começaram
+let registradoComo = "";  // palpite exatamente como foi registrado (para saber se mudou depois)
+let inicial = null;       // palpite guardado (navegador ou banco) para a primeira pintura
+
+// Guarda o que está na tela e o que foi registrado no próprio navegador,
+// para o palpite não sumir quando a pessoa fecha e volta.
+const CHAVE_LOCAL = "bolao_rodada_" + RODADA;
+function lerLocal() {
+  try { return JSON.parse(localStorage.getItem(CHAVE_LOCAL) || "null"); } catch (e) { return null; }
+}
+function salvarLocal() {
+  if (!jogos.length) return;
+  const tela = {};
+  for (const j of jogos) {
+    const h = $("h" + j.id), a = $("a" + j.id);
+    if (h && a && h.value !== "" && a.value !== "") tela[j.id] = [h.value, a.value];
   }
-  m.textContent = ""; $("feito").classList.add("hide");
-  $("dados").classList.remove("hide");
-  modo(logado ? "fLogado" : "fNovo");
+  try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({tela, registrado: registradoComo})); } catch (e) {}
 }
 
-// Quem já está logado no site (mesmo domínio, mesma sessão).
-let logado = null;   // {email, apelido}
+// O palpite só vale com o cadastro: o aviso diz sempre em que pé a pessoa está.
+function atualizarAviso() {
+  const av = $("aviso");
+  if (!jogos.length) { av.textContent = ""; return; }
+  if (encerrado) {
+    const reg = registradoComo && JSON.stringify(palpitesJSON()) === registradoComo;
+    av.className = reg ? "aviso ok" : "aviso";
+    av.innerHTML = reg ? "<b>Palpites encerrados.</b> O seu palpite registrado é o que está na tela." : "<b>Palpites encerrados.</b>";
+    return;
+  }
+  const n = lerPalpites().length, atual = JSON.stringify(palpitesJSON());
+  if (registradoComo && atual === registradoComo) {
+    av.className = "aviso ok"; av.innerHTML = "<b>Seu palpite está registrado e valendo.</b>";
+    $("dados").classList.add("hide");
+    return;
+  }
+  av.className = "aviso";
+  if (registradoComo) {
+    av.innerHTML = "<b>Você mudou o palpite.</b> Para valer o novo, registre de novo abaixo.";
+  } else {
+    av.innerHTML = n === jogos.length
+      ? `<b>Seu palpite ainda não está valendo.</b> Placares completos: agora preencha o cadastro abaixo para participar e ver o seu resultado.`
+      : `<b>Seu palpite ainda não está valendo.</b> Para participar e ver o seu resultado, preencha os ${jogos.length} placares e o cadastro abaixo.` +
+        ` <span class="note">(${n} de ${jogos.length} placares preenchidos)</span>`;
+  }
+  if ($("dados").classList.contains("hide")) { $("dados").classList.remove("hide"); $("feito").classList.add("hide"); modo(logado ? "fLogado" : "fNovo", true); }
+}
 
-function modo(qual) {
+function modo(qual, semFoco) {
   for (const id of ["fNovo", "fLogin", "fLogado"]) $(id).classList.toggle("hide", id !== qual);
   const foco = {fNovo: "nApelido", fLogin: "lEmail", fLogado: "btLogado"}[qual];
-  if (foco) $(foco).focus();
+  if (foco && !semFoco) $(foco).focus();
 }
 
 function palpitesJSON() {
@@ -329,7 +368,10 @@ async function gravarPalpite(apelido, email, telefone) {
 }
 
 function concluir(apelido, extra) {
+  registradoComo = JSON.stringify(palpitesJSON());
+  salvarLocal();
   $("dados").classList.add("hide");
+  atualizarAviso();
   $("feito").innerHTML = `<b>Palpite registrado, ${esc(apelido)}!</b><br>${extra ? extra + "<br>" : ""}` +
     `Para trocar até 21h30, mude os placares e registre de novo. Depois dos jogos, volte aqui para ver o ranking.`;
   $("feito").classList.remove("hide");
@@ -402,7 +444,6 @@ async function lerLogado(u) {
 window.__iniciarBolao = async function (cliente) {
   sb = cliente;
   $("games").addEventListener("input", desenharTabela);
-  $("salvar").addEventListener("click", pedirDados);
   $("fNovo").addEventListener("submit", criarConta);
   $("fLogin").addEventListener("submit", entrarERegistrar);
   $("fLogado").addEventListener("submit", registrarLogado);
@@ -413,6 +454,20 @@ window.__iniciarBolao = async function (cliente) {
     const {data} = await sb.auth.getSession();
     if (data && data.session) await lerLogado(data.session.user);
   } catch (e) { logado = null; }
+  const loc = lerLocal();
+  if (loc) { inicial = loc.tela || null; registradoComo = loc.registrado || ""; }
+  try {
+    if (logado) {
+      const {data: meu, error} = await sb.rpc("bolao_meu_palpite", {p_rodada: RODADA});
+      if (!error && meu && typeof meu === "object") {
+        const norm = {};
+        for (const k of Object.keys(meu)) norm[k] = [+meu[k][0], +meu[k][1]];
+        registradoComo = JSON.stringify(norm);
+        if (!inicial || !Object.keys(inicial).length) inicial = norm;
+      }
+    }
+  } catch (e) { /* sem a função no banco: fica só o que está no navegador */ }
+  modo(logado ? "fLogado" : "fNovo", true);
   await carregar();
 };
 }
