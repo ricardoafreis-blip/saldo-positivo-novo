@@ -39,6 +39,8 @@ button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--l
 button.pri{background:var(--grn);border-color:var(--grn);color:#fff}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:2px solid var(--grn);outline-offset:2px}
+a.cad{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:#fff;font-weight:600;text-decoration:none}
+a.cad:focus-visible{outline:2px solid var(--grn);outline-offset:2px}
 .msg{font-size:14px;font-weight:600}.ok{color:var(--grn)}.err{color:var(--red)}
 .sum{border-left:5px solid var(--red);background:var(--z4);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:14px}
 .sum b{font-family:"Barlow Condensed",sans-serif;font-size:20px}.sum p{margin:4px 0 0;font-size:15px}
@@ -68,13 +70,36 @@ tr.eu{background:var(--gold);font-weight:600}
   <p class="sub">Dê seu palpite nos 10 jogos de quarta, 2/12, às 21h30. Os palpites fecham quando a bola rola. Placar cravado vale 10 pontos; acertar quem vence (ou o empate) vale 5.</p>
 
   <div id="login" class="box hide">
-    <h2>Entre com a sua conta do Saldo Positivo</h2>
+    <h2>Login grátis</h2>
+    <p class="note" style="margin-top:0">Entre com a sua conta do Saldo Positivo.</p>
     <form id="fLogin">
       <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required>
       <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
       <div class="tools"><button class="pri" type="submit">Entrar</button><span class="msg" id="msgLogin"></span></div>
     </form>
-    <p class="note">Ainda não tem conta? <a href="/">Crie no Saldo Positivo</a> e volte para esta página.</p>
+    <div class="tools" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <a class="cad" href="#cadastro" id="abrirCad">Faça seu cadastro grátis para participar</a>
+    </div>
+  </div>
+
+  <div id="cadastro" class="box hide">
+    <h2>Cadastro grátis</h2>
+    <p class="note" style="margin-top:0">É a mesma conta do Saldo Positivo. O apelido aparece no ranking; o e-mail nunca aparece.</p>
+    <form id="fCad">
+      <label for="cApelido">Apelido (público)</label><input id="cApelido" required maxlength="24" autocomplete="nickname">
+      <label for="cNome">Nome completo</label><input id="cNome" required maxlength="80" autocomplete="name">
+      <label for="cTel">Telefone com DDD</label><input id="cTel" required inputmode="tel" maxlength="20" placeholder="31 98888-7777" autocomplete="tel">
+      <label for="cEmail">E-mail</label><input id="cEmail" type="email" required autocomplete="email">
+      <label for="cSenha">Senha</label><input id="cSenha" type="password" required minlength="6" autocomplete="new-password">
+      <div class="tools"><button class="pri" type="submit" id="btCad">Criar conta</button><span class="msg" id="msgCad"></span></div>
+    </form>
+    <p class="note">Já tem conta? <a href="#" id="voltarLogin">Entrar</a></p>
+  </div>
+
+  <div id="confirmar" class="box hide">
+    <h2>Falta só confirmar o e-mail</h2>
+    <p>Enviamos um link para <strong id="confEmail"></strong>. Clique nele e você volta direto para o bolão, já logado.</p>
+    <p class="note">O link pode demorar alguns minutos. Se não chegar, olhe o spam.</p>
   </div>
 
   <div id="app" class="hide">
@@ -253,15 +278,50 @@ async function salvar() {
 
 async function entrou(u) {
   user = u;
-  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  mostrar("app");
+  if (location.hash) history.replaceState(null, "", location.pathname);
   const {data: pf} = await sb.from("perfil").select("apelido").eq("id", u.id).maybeSingle();
   $("who").innerHTML = `Você: <strong>${esc(pf && pf.apelido ? pf.apelido : u.email)}</strong> · <a href="/">voltar ao site</a>`;
   await carregar();
 }
 
+function mostrar(qual) {
+  for (const id of ["login", "cadastro", "confirmar", "app"]) $(id).classList.toggle("hide", id !== qual);
+}
+
 function saiu() {
-  user = null;
-  $("app").classList.add("hide"); $("login").classList.remove("hide"); $("who").textContent = "";
+  user = null; $("who").textContent = "";
+  mostrar(location.hash === "#cadastro" ? "cadastro" : "login");
+}
+
+// Cadastro igual ao do site (mesmos campos e dados), mas o link de confirmação
+// do e-mail traz a pessoa de volta para esta página.
+async function cadastrar(ev) {
+  ev.preventDefault();
+  const m = $("msgCad"), bt = $("btCad");
+  const ap = $("cApelido").value.trim(), email = $("cEmail").value.trim();
+  bt.disabled = true; m.textContent = "Aguarde…"; m.className = "msg";
+  const {data: livre} = await sb.rpc("apelido_livre", {t: ap});
+  if (!livre) {
+    m.textContent = "Apelido já em uso ou inválido — 3 a 24 letras, números, ponto, hífen ou sublinhado.";
+    m.className = "msg err"; bt.disabled = false; return;
+  }
+  const r = await sb.auth.signUp({
+    email, password: $("cSenha").value,
+    options: {
+      emailRedirectTo: location.origin + location.pathname,
+      data: {apelido: ap, ref: "", nome: $("cNome").value.trim(), telefone: $("cTel").value}
+    }
+  });
+  bt.disabled = false;
+  if (r.error) { m.textContent = r.error.message; m.className = "msg err"; return; }
+  if ((r.data.user && r.data.user.identities || []).length === 0) {
+    m.textContent = "Esse e-mail já tem conta. Entre normalmente."; m.className = "msg err"; return;
+  }
+  m.textContent = "";
+  if (r.data.session) { entrou(r.data.session.user); return; }
+  $("confEmail").textContent = email;
+  mostrar("confirmar");
 }
 
 window.__iniciarBolao = async function (cliente) {
@@ -277,6 +337,9 @@ window.__iniciarBolao = async function (cliente) {
     m.textContent = "";
     entrou(data.user);
   });
+  $("fCad").addEventListener("submit", cadastrar);
+  $("abrirCad").addEventListener("click", ev => { ev.preventDefault(); mostrar("cadastro"); });
+  $("voltarLogin").addEventListener("click", ev => { ev.preventDefault(); mostrar("login"); });
   const {data} = await sb.auth.getSession();
   if (data && data.session) entrou(data.session.user); else saiu();
 };
