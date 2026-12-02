@@ -60,6 +60,9 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 .note{font-size:13px;color:var(--mut);margin-top:12px}
 .sec{margin-top:32px}
 .hide{display:none}
+.nomeBt{min-height:32px;padding:2px 6px;margin-left:-6px;border:0;background:none;color:var(--grn);font:600 15px Barlow,sans-serif;text-decoration:underline;cursor:pointer}
+tr.det td{background:var(--card);white-space:normal;text-align:left}
+.detG{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px;font-size:14px;padding:4px 0}
 .marcaBar{background:#0A1120;padding:16px 0}.marcaIn{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
 .marca{display:inline-block;font-family:Newsreader,serif;font-weight:500;font-size:clamp(30px,4.5vw,44px);letter-spacing:-.025em;line-height:1.05;color:#E9EEF7;text-decoration:none;white-space:nowrap}
 .marca:hover{color:#E3C45C}
@@ -71,6 +74,18 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 <div class="band">
   <h1>Bolão da última rodada do Brasileirão</h1>
   <p class="sub">Dê seu palpite nos 10 jogos de quarta, 2/12, às 21h30. Os palpites fecham quando a bola rola. Placar cravado vale 10 pontos; acertar quem vence (ou o empate) vale 5.</p>
+
+  <section id="vivo" class="hide" style="margin-bottom:28px">
+    <h2>Agora, com os placares de verdade</h2>
+    <div class="sum" id="vivoSum"></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th class="l">Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr></thead>
+        <tbody id="vivoTb"></tbody>
+      </table>
+    </div>
+    <p class="note" id="vivoNote"></p>
+  </section>
 
   <div class="grid">
     <section>
@@ -195,16 +210,56 @@ function lerPalpites() {
   return out;
 }
 
-function desenharTabela() {
-  const pal = lerPalpites();
-  const t = tabela(pal);
-  $("tb").innerHTML = t.map((r, i) => {
+function linhas(t) {
+  return t.map((r, i) => {
     const p = i + 1, d = basePos[r.n] - p;
     const mv = d > 0 ? `<span class="mv up">▲${d}</span>` : d < 0 ? `<span class="mv dn">▼${-d}</span>` : "";
     const cls = [zone(p), p === 16 ? "cut" : ""].join(" ").trim();
     return `<tr class="${cls}"><td class="pos">${p}</td><td class="l">${esc(r.n)}${mv}</td><td class="pts">${r.pts}</td>` +
       `<td>${r.j}</td><td>${r.v}</td><td>${r.e}</td><td>${r.d}</td><td>${r.gp}</td><td>${r.gc}</td><td>${r.sg > 0 ? "+" + r.sg : r.sg}</td></tr>`;
   }).join("");
+}
+
+const temPlacar = j => j.gols_m != null && j.gols_v != null;
+const aoVivo = j => j.status === "IN_PLAY" || j.status === "PAUSED";
+const terminou = j => j.status === "FINISHED";
+
+// Pontos do palpite registrado (o que está valendo) num jogo com placar.
+function pontosDe(j) {
+  if (!registradoComo || !temPlacar(j)) return null;
+  let reg = null;
+  try { reg = JSON.parse(registradoComo)[j.id]; } catch (e) { return null; }
+  if (!Array.isArray(reg)) return null;
+  if (+reg[0] === j.gols_m && +reg[1] === j.gols_v) return 10;
+  return Math.sign(reg[0] - reg[1]) === Math.sign(j.gols_m - j.gols_v) ? 5 : 0;
+}
+
+function desenharVivo() {
+  const com = jogos.filter(temPlacar);
+  if (!com.length) { $("vivo").classList.add("hide"); return; }
+  $("vivo").classList.remove("hide");
+  const t = tabela(com.map(j => ({h: j.mandante, a: j.visitante, gh: j.gols_m, ga: j.gols_v})));
+  $("vivoTb").innerHTML = linhas(t);
+  const caem = t.slice(16).map(r => r.n).filter(n => n !== "Remo" && n !== "Chapecoense");
+  const nVivo = jogos.filter(aoVivo).length, nFim = jogos.filter(terminou).length;
+  const tudo = jogos.length && jogos.every(terminou);
+  let html = `<b>${tudo ? "Caíram" : "Se terminasse agora, caem"}: ${caem.map(esc).join(" e ")}</b>`;
+  html += `<p>${nVivo} jogo${nVivo === 1 ? "" : "s"} em andamento, ${nFim} encerrado${nFim === 1 ? "" : "s"}. Remo e Chapecoense já estavam rebaixados.</p>`;
+  if (tied(t[15], t[16])) html += `<p class="err">${esc(t[15].n)} e ${esc(t[16].n)} empatam em pontos, vitórias, saldo e gols pró: decide o confronto direto, que esta página não calcula.</p>`;
+  if (registradoComo) {
+    const pts = com.reduce((s, j) => s + (pontosDe(j) || 0), 0);
+    html += `<p>Seus pontos ${tudo ? "no bolão" : "até agora"}: <strong>${pts}</strong>.</p>`;
+  }
+  $("vivoSum").innerHTML = html;
+  const ult = jogos.map(j => j.atualizado).filter(Boolean).sort().pop();
+  $("vivoNote").textContent = (tudo ? "Rodada encerrada." : "A página atualiza sozinha a cada 30 segundos; o placar da fonte pode chegar com alguns minutos de atraso.") +
+    (ult ? ` Última atualização do placar: ${new Date(ult).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}.` : "");
+}
+
+function desenharTabela() {
+  const pal = lerPalpites();
+  const t = tabela(pal);
+  $("tb").innerHTML = linhas(t);
   const novos = t.slice(16).map(r => r.n).filter(n => n !== "Remo" && n !== "Chapecoense");
   let html = `<b>Caem com o seu palpite: ${novos.map(esc).join(" e ")}</b>`;
   html += `<p>${pal.length} de ${jogos.length} jogos com palpite. Remo e Chapecoense já estão rebaixados. Fica no 16º: <strong>${esc(t[15].n)}</strong>.</p>`;
@@ -226,8 +281,11 @@ function desenharJogos() {
     const p = tela[j.id] || {gm: "", gv: ""};
     const dis = fechado(j) ? " disabled" : "";
     let res = "";
-    if (j.gols_m != null && j.gols_v != null) res = `<div class="res">Resultado oficial: <b>${esc(j.gols_m)} × ${esc(j.gols_v)}</b></div>`;
-    else if (fechado(j)) res = `<div class="res">Palpites encerrados — aguardando o placar oficial</div>`;
+    if (temPlacar(j)) {
+      const rot = terminou(j) ? "Final" : j.status === "PAUSED" ? "Intervalo" : aoVivo(j) ? "Ao vivo" : "Placar";
+      const pts = pontosDe(j);
+      res = `<div class="res">${rot}: <b>${esc(j.gols_m)} × ${esc(j.gols_v)}</b>${pts == null ? "" : ` — seu palpite: <b>${pts} ponto${pts === 1 ? "" : "s"}</b>${terminou(j) ? "" : " por enquanto"}`}</div>`;
+    } else if (fechado(j)) res = `<div class="res">Palpites encerrados — aguardando o placar</div>`;
     return `<div class="g" id="g${j.id}"><span class="t r">${esc(j.mandante)}</span>` +
       `<input id="h${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(p.gm)}" aria-label="Gols ${esc(j.mandante)}"${dis}>` +
       `<span class="x">×</span>` +
@@ -237,6 +295,45 @@ function desenharJogos() {
   encerrado = jogos.length > 0 && jogos.some(j => fechado(j));
   if (encerrado) $("dados").classList.add("hide");
   desenharTabela();
+  desenharVivo();
+}
+
+// Clicar no nome mostra o palpite da pessoa (o banco só libera depois que a bola rola).
+const abertos = new Set();
+async function mostrarPalpite(bt) {
+  const nome = bt.dataset.nome, tr = bt.closest("tr");
+  const prox = tr.nextElementSibling;
+  if (prox && prox.classList.contains("det")) prox.remove();
+  const det = document.createElement("tr");
+  det.className = "det";
+  const td = document.createElement("td");
+  td.colSpan = 5; td.textContent = "Carregando…";
+  det.appendChild(td); tr.after(det);
+  bt.setAttribute("aria-expanded", "true");
+  const {data, error} = await sb.rpc("bolao_palpite_de", {p_nome: nome, p_rodada: RODADA});
+  if (error) { td.textContent = error.message; return; }
+  const p = data && data[0] && data[0].palpites;
+  if (!p) { td.textContent = "Palpite não encontrado."; return; }
+  td.innerHTML = `<div class="detG">` + jogos.map(j => {
+    const v = p[j.id];
+    if (!Array.isArray(v)) return "";
+    let extra = "";
+    if (temPlacar(j)) {
+      const pts = (+v[0] === j.gols_m && +v[1] === j.gols_v) ? 10 : Math.sign(v[0] - v[1]) === Math.sign(j.gols_m - j.gols_v) ? 5 : 0;
+      extra = ` <span class="note">placar ${esc(j.gols_m)} × ${esc(j.gols_v)} · ${pts} pts</span>`;
+    }
+    return `<div>${esc(j.mandante)} <b>${esc(v[0])} × ${esc(v[1])}</b> ${esc(j.visitante)}${extra}</div>`;
+  }).join("") + `</div>`;
+}
+function alternarPalpite(ev) {
+  const bt = ev.target.closest(".nomeBt");
+  if (!bt) return;
+  const tr = bt.closest("tr"), prox = tr.nextElementSibling;
+  if (prox && prox.classList.contains("det")) {
+    prox.remove(); bt.setAttribute("aria-expanded", "false"); abertos.delete(bt.dataset.nome); return;
+  }
+  abertos.add(bt.dataset.nome);
+  mostrarPalpite(bt);
 }
 
 async function carregarRanking() {
@@ -244,10 +341,11 @@ async function carregarRanking() {
   if (error) { $("rk").innerHTML = ""; $("rkNote").textContent = "Não consegui carregar o ranking: " + error.message; return; }
   const comPlacar = jogos.filter(j => j.gols_m != null && j.gols_v != null).length;
   $("rk").innerHTML = (data || []).map(r =>
-    `<tr><td class="pos">${esc(r.pos)}</td><td class="l">${esc(r.nome)}</td>` +
+    `<tr><td class="pos">${esc(r.pos)}</td><td class="l"><button type="button" class="nomeBt" data-nome="${esc(r.nome)}" aria-expanded="false">${esc(r.nome)}</button></td>` +
     `<td class="pts">${esc(r.pontos)}</td><td>${esc(r.cravados)}</td><td>${esc(r.acertos)}</td></tr>`).join("");
   $("rkNote").textContent = (data && data.length ? `${data.length} participante${data.length === 1 ? "" : "s"}. ` : "Ninguém palpitou ainda. ") +
-    `${comPlacar} de ${jogos.length} jogos com placar oficial. Empate em pontos: fica na frente quem cravou mais placares.`;
+    `${comPlacar} de ${jogos.length} jogos com placar${jogos.some(j => temPlacar(j) && !terminou(j)) ? " (ranking parcial: há jogo em andamento)" : ""}. Empate em pontos: fica na frente quem cravou mais placares. Clique no nome para ver o palpite da pessoa.`;
+  for (const bt of $("rk").querySelectorAll(".nomeBt")) if (abertos.has(bt.dataset.nome)) mostrarPalpite(bt);
 }
 
 async function carregarConsenso() {
@@ -290,7 +388,7 @@ async function carregarConsenso() {
 }
 
 async function carregar() {
-  const {data, error} = await sb.from("bolao_jogo").select("id,mandante,visitante,inicio,gols_m,gols_v").eq("rodada", RODADA).order("id");
+  const {data, error} = await sb.from("bolao_jogo").select("*").eq("rodada", RODADA).order("id");
   if (error) { $("msgSalvar").textContent = "Erro ao carregar os jogos: " + error.message; $("msgSalvar").className = "msg err"; return; }
   jogos = data || [];
   desenharJogos();
@@ -450,6 +548,7 @@ window.__iniciarBolao = async function (cliente) {
   $("irLogin").addEventListener("click", ev => { ev.preventDefault(); modo("fLogin"); });
   $("irNovo").addEventListener("click", ev => { ev.preventDefault(); modo("fNovo"); });
   $("atualizar").addEventListener("click", carregar);
+  $("rk").addEventListener("click", alternarPalpite);
   try {
     const {data} = await sb.auth.getSession();
     if (data && data.session) await lerLogado(data.session.user);
@@ -469,6 +568,14 @@ window.__iniciarBolao = async function (cliente) {
   } catch (e) { /* sem a função no banco: fica só o que está no navegador */ }
   modo(logado ? "fLogado" : "fNovo", true);
   await carregar();
+  // Da véspera do jogo até a rodada acabar, recarrega a cada 30 s.
+  const timer = setInterval(async () => {
+    if (!jogos.length) return;
+    const primeiro = Math.min(...jogos.map(j => new Date(j.inicio).getTime()));
+    if (Date.now() < primeiro - 10 * 60e3) return;
+    if (jogos.every(terminou)) { clearInterval(timer); return; }
+    await carregar();
+  }, 30000);
 };
 }
 </script>
