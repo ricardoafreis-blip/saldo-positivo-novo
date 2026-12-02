@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolão 38ª rodada — Saldo Positivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+--bg:#ffffff;--ink:#0f1a14;--mut:#5b6a61;--line:#dfe6e1;--card:#f4f7f5;
+--grn:#0b6b3a;--red:#c8102e;--lib:#e3f1e8;--pre:#eef6e2;--sul:#e6eefb;--z4:#fde7ea;--gold:#fff4d6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 18px;font-size:15px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline}
+.who{font-size:15px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:420px}
+.box label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.box input{width:100%;height:44px;font:16px Barlow,sans-serif;padding:0 10px;border:1px solid var(--line);border-radius:8px}
+.games{display:grid;gap:8px}
+.g{display:grid;grid-template-columns:minmax(0,1fr) 52px 14px 52px minmax(0,1fr);align-items:center;gap:6px;
+background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.g .t{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g .t.r{text-align:right}.g .x{text-align:center;color:var(--mut)}
+.g input{width:52px;height:44px;font:700 22px "Barlow Condensed",sans-serif;text-align:center;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.g input:disabled{background:var(--card);color:var(--mut)}
+.g input:focus{outline:2px solid var(--grn);outline-offset:1px}
+.g.done{border-color:var(--grn)}
+.g .res{grid-column:1/-1;font-size:13px;color:var(--mut);text-align:center}
+.g .res b{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+button.pri{background:var(--grn);border-color:var(--grn);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:2px solid var(--grn);outline-offset:2px}
+.msg{font-size:14px;font-weight:600}.ok{color:var(--grn)}.err{color:var(--red)}
+.sum{border-left:5px solid var(--red);background:var(--z4);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:14px}
+.sum b{font-family:"Barlow Condensed",sans-serif;font-size:20px}.sum p{margin:4px 0 0;font-size:15px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:600;color:var(--mut);font-size:13px;text-align:right;padding:6px;border-bottom:2px solid var(--line)}
+th.l,td.l{text-align:left}
+td{padding:6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.pos{font:700 18px "Barlow Condensed",sans-serif;text-align:center;width:36px}
+td.pts{font:700 18px "Barlow Condensed",sans-serif}
+tr.lib td.pos{background:var(--lib)}tr.pre td.pos{background:var(--pre)}tr.sul td.pos{background:var(--sul)}
+tr.z4{background:var(--z4)}tr.z4 td.pos{color:var(--red)}
+tr.cut td{border-bottom:2px dashed var(--red)}
+tr.eu{background:var(--gold);font-weight:600}
+.mv{font-size:13px;font-weight:600;margin-left:6px}.up{color:var(--grn)}.dn{color:var(--red)}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+.sec{margin-top:32px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <h1>Bolão da última rodada do Brasileirão</h1>
+    <div class="who" id="who"></div>
+  </div>
+  <p class="sub">Dê seu palpite nos 10 jogos de quarta, 2/12, às 21h30. Os palpites fecham quando a bola rola. Placar cravado vale 10 pontos; acertar quem vence (ou o empate) vale 5.</p>
+
+  <div id="login" class="box hide">
+    <h2>Entre com a sua conta do Saldo Positivo</h2>
+    <form id="fLogin">
+      <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required>
+      <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+      <div class="tools"><button class="pri" type="submit">Entrar</button><span class="msg" id="msgLogin"></span></div>
+    </form>
+    <p class="note">Ainda não tem conta? <a href="/">Crie no Saldo Positivo</a> e volte para esta página.</p>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="grid">
+      <section>
+        <h2>Seus palpites</h2>
+        <div class="games" id="games"></div>
+        <div class="tools">
+          <button class="pri" id="salvar" type="button">Salvar palpites</button>
+          <span class="msg" id="msgSalvar"></span>
+        </div>
+      </section>
+      <section>
+        <h2>Como a tabela fica com o seu palpite</h2>
+        <div class="sum" id="sum"></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>#</th><th class="l">Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr></thead>
+            <tbody id="tb"></tbody>
+          </table>
+        </div>
+        <p class="note">Tabela de partida: classificação antes da 38ª rodada. Desempate: pontos, vitórias, saldo, gols pró (confronto direto não calculado). Atlético-MG e Vasco têm um jogo atrasado que não entra aqui.</p>
+      </section>
+    </div>
+
+    <section class="sec">
+      <div class="top"><h2>Ranking do bolão</h2><button id="atualizar" type="button">Atualizar</button></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th class="l">Participante</th><th>Pontos</th><th>Placares cravados</th><th>Vencedor certo</th><th>Palpites</th></tr></thead>
+          <tbody id="rk"></tbody>
+        </table>
+      </div>
+      <p class="note" id="rkNote"></p>
+    </section>
+  </div>
+</div>
+
+<script>
+{
+const BASE = [
+  ["Flamengo",37,24,9,4,76,33],["Palmeiras",37,21,11,5,64,29],["Cruzeiro",37,21,6,10,60,50],
+  ["Fluminense",37,18,9,10,57,43],["Athletico-PR",37,16,9,12,56,50],["Bahia",37,15,12,10,52,47],
+  ["Santos",37,14,11,12,54,53],["Atlético-MG",36,14,10,12,45,41],["Bragantino",37,14,8,15,46,42],
+  ["São Paulo",37,13,9,15,43,42],["Vasco",36,13,8,15,47,52],["Coritiba",37,12,10,15,43,54],
+  ["Vitória",37,12,8,17,44,57],["Corinthians",37,11,11,15,44,44],["Mirassol",37,11,11,15,42,49],
+  ["Botafogo",37,11,10,16,48,60],["Internacional",37,10,11,16,42,49],["Grêmio",37,10,11,16,41,50],
+  ["Remo",37,7,11,19,42,64],["Chapecoense",37,5,9,23,37,74]
+];
+const RODADA = 38;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const zone = p => p <= 5 ? "lib" : p <= 7 ? "pre" : p <= 13 ? "sul" : p >= 17 ? "z4" : "";
+const cmp = (a, b) => b.pts - a.pts || b.v - a.v || b.sg - a.sg || b.gp - a.gp;
+const tied = (a, b) => a.pts === b.pts && a.v === b.v && a.sg === b.sg && a.gp === b.gp;
+
+let sb = null, user = null, jogos = [];
+
+function tabela(results) {
+  const m = {};
+  for (const [n, j, v, e, d, gp, gc] of BASE) m[n] = {n, j, v, e, d, gp, gc};
+  for (const r of results) {
+    const h = m[r.h], a = m[r.a];
+    if (!h || !a) continue;
+    h.j++; a.j++; h.gp += r.gh; h.gc += r.ga; a.gp += r.ga; a.gc += r.gh;
+    if (r.gh > r.ga) { h.v++; a.d++; } else if (r.gh < r.ga) { a.v++; h.d++; } else { h.e++; a.e++; }
+  }
+  const arr = Object.values(m);
+  for (const t of arr) { t.pts = t.v * 3 + t.e; t.sg = t.gp - t.gc; }
+  return arr.sort(cmp);
+}
+const basePos = {};
+tabela([]).forEach((t, i) => basePos[t.n] = i + 1);
+
+const fechado = j => Date.now() >= new Date(j.inicio).getTime();
+const pontosJogo = (j, gm, gv) => {
+  if (j.gols_m == null || j.gols_v == null || gm === "" || gv === "") return null;
+  if (+gm === j.gols_m && +gv === j.gols_v) return 10;
+  return Math.sign(gm - gv) === Math.sign(j.gols_m - j.gols_v) ? 5 : 0;
+};
+
+function lerPalpites() {
+  const out = [];
+  for (const j of jogos) {
+    const hv = $("h" + j.id).value.trim(), av = $("a" + j.id).value.trim();
+    const ok = hv !== "" && av !== "" && +hv >= 0 && +av >= 0 && +hv <= 20 && +av <= 20;
+    $("g" + j.id).classList.toggle("done", ok);
+    if (ok) out.push({id: j.id, h: j.mandante, a: j.visitante, gh: Math.floor(+hv), ga: Math.floor(+av)});
+  }
+  return out;
+}
+
+function desenharTabela() {
+  const pal = lerPalpites();
+  const t = tabela(pal);
+  $("tb").innerHTML = t.map((r, i) => {
+    const p = i + 1, d = basePos[r.n] - p;
+    const mv = d > 0 ? `<span class="mv up">▲${d}</span>` : d < 0 ? `<span class="mv dn">▼${-d}</span>` : "";
+    const cls = [zone(p), p === 16 ? "cut" : ""].join(" ").trim();
+    return `<tr class="${cls}"><td class="pos">${p}</td><td class="l">${esc(r.n)}${mv}</td><td class="pts">${r.pts}</td>` +
+      `<td>${r.j}</td><td>${r.v}</td><td>${r.e}</td><td>${r.d}</td><td>${r.gp}</td><td>${r.gc}</td><td>${r.sg > 0 ? "+" + r.sg : r.sg}</td></tr>`;
+  }).join("");
+  const novos = t.slice(16).map(r => r.n).filter(n => n !== "Remo" && n !== "Chapecoense");
+  let html = `<b>Caem com o seu palpite: ${novos.map(esc).join(" e ")}</b>`;
+  html += `<p>${pal.length} de ${jogos.length} jogos com palpite. Remo e Chapecoense já estão rebaixados. Fica no 16º: <strong>${esc(t[15].n)}</strong>.</p>`;
+  if (tied(t[15], t[16])) html += `<p class="err">${esc(t[15].n)} e ${esc(t[16].n)} empatam em pontos, vitórias, saldo e gols pró: decide o confronto direto, que esta página não calcula.</p>`;
+  $("sum").innerHTML = html;
+}
+
+function desenharJogos(meus) {
+  // O que estiver digitado na tela e ainda não salvo tem prioridade sobre o banco.
+  const tela = {};
+  for (const j of jogos) {
+    const h = $("h" + j.id), a = $("a" + j.id);
+    if (h && a && !h.disabled && (h.value !== "" || a.value !== "")) tela[j.id] = {gm: h.value, gv: a.value};
+  }
+  $("games").innerHTML = jogos.map(j => {
+    const p = tela[j.id] || meus[j.id] || {};
+    const dis = fechado(j) ? " disabled" : "";
+    const gm = p.gm ?? "", gv = p.gv ?? "";
+    let res = "";
+    if (j.gols_m != null && j.gols_v != null) {
+      const pts = pontosJogo(j, gm, gv);
+      res = `<div class="res">Resultado: <b>${j.gols_m} × ${j.gols_v}</b>${pts == null ? " — sem palpite" : ` — você fez <b>${pts}</b> ponto${pts === 1 ? "" : "s"}`}</div>`;
+    } else if (fechado(j)) {
+      res = `<div class="res">Palpites encerrados — aguardando o placar oficial</div>`;
+    }
+    return `<div class="g" id="g${j.id}"><span class="t r">${esc(j.mandante)}</span>` +
+      `<input id="h${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(gm)}" aria-label="Gols ${esc(j.mandante)}"${dis}>` +
+      `<span class="x">×</span>` +
+      `<input id="a${j.id}" type="number" inputmode="numeric" min="0" max="20" value="${esc(gv)}" aria-label="Gols ${esc(j.visitante)}"${dis}>` +
+      `<span class="t">${esc(j.visitante)}</span>${res}</div>`;
+  }).join("");
+  const aberto = jogos.some(j => !fechado(j));
+  $("salvar").disabled = !aberto;
+  if (!aberto) $("msgSalvar").textContent = "Palpites encerrados.";
+  desenharTabela();
+}
+
+async function carregarRanking() {
+  const {data, error} = await sb.rpc("bolao_ranking", {p_rodada: RODADA});
+  if (error) { $("rk").innerHTML = ""; $("rkNote").textContent = "Não consegui carregar o ranking: " + error.message; return; }
+  const comPlacar = jogos.filter(j => j.gols_m != null && j.gols_v != null).length;
+  $("rk").innerHTML = (data || []).map(r =>
+    `<tr class="${r.eu ? "eu" : ""}"><td class="pos">${esc(r.pos)}</td><td class="l">${esc(r.apelido)}</td>` +
+    `<td class="pts">${esc(r.pontos)}</td><td>${esc(r.cravados)}</td><td>${esc(r.acertos)}</td><td>${esc(r.palpites)}</td></tr>`).join("");
+  $("rkNote").textContent = (data && data.length ? `${data.length} participante${data.length === 1 ? "" : "s"}. ` : "Ninguém palpitou ainda. ") +
+    `${comPlacar} de ${jogos.length} jogos com placar oficial lançado. Empate em pontos: fica na frente quem cravou mais placares.`;
+}
+
+async function carregar() {
+  const {data: js, error: e1} = await sb.from("bolao_jogo").select("*").eq("rodada", RODADA).order("id");
+  if (e1) { $("msgSalvar").textContent = "Erro ao carregar os jogos: " + e1.message; $("msgSalvar").className = "msg err"; return; }
+  jogos = js || [];
+  const {data: ps, error: e2} = await sb.from("bolao_palpite").select("jogo_id,gm,gv").eq("usuario_id", user.id);
+  if (e2) { $("msgSalvar").textContent = "Erro ao carregar seus palpites: " + e2.message; $("msgSalvar").className = "msg err"; }
+  const meus = {};
+  for (const p of ps || []) meus[p.jogo_id] = p;
+  desenharJogos(meus);
+  await carregarRanking();
+}
+
+async function salvar() {
+  const msg = $("msgSalvar");
+  const rows = lerPalpites()
+    .filter(p => { const j = jogos.find(x => x.id === p.id); return j && !fechado(j); })
+    .map(p => ({usuario_id: user.id, jogo_id: p.id, gm: p.gh, gv: p.ga, atualizado_em: new Date().toISOString()}));
+  if (!rows.length) { msg.textContent = "Preencha pelo menos um placar completo."; msg.className = "msg err"; return; }
+  $("salvar").disabled = true; msg.textContent = "Salvando…"; msg.className = "msg";
+  const {error} = await sb.from("bolao_palpite").upsert(rows, {onConflict: "usuario_id,jogo_id"});
+  $("salvar").disabled = false;
+  if (error) { msg.textContent = "Não salvou: " + error.message; msg.className = "msg err"; return; }
+  msg.textContent = `${rows.length} palpite${rows.length === 1 ? "" : "s"} salvo${rows.length === 1 ? "" : "s"}.`; msg.className = "msg ok";
+  carregarRanking();
+}
+
+async function entrou(u) {
+  user = u;
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  const {data: pf} = await sb.from("perfil").select("apelido").eq("id", u.id).maybeSingle();
+  $("who").innerHTML = `Você: <strong>${esc(pf && pf.apelido ? pf.apelido : u.email)}</strong> · <a href="/">voltar ao site</a>`;
+  await carregar();
+}
+
+function saiu() {
+  user = null;
+  $("app").classList.add("hide"); $("login").classList.remove("hide"); $("who").textContent = "";
+}
+
+window.__iniciarBolao = async function (cliente) {
+  sb = cliente;
+  $("games").addEventListener("input", desenharTabela);
+  $("salvar").addEventListener("click", salvar);
+  $("atualizar").addEventListener("click", carregar);
+  $("fLogin").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const m = $("msgLogin"); m.textContent = "Entrando…"; m.className = "msg";
+    const {data, error} = await sb.auth.signInWithPassword({email: $("email").value.trim(), password: $("senha").value});
+    if (error) { m.textContent = "E-mail ou senha não conferem."; m.className = "msg err"; return; }
+    m.textContent = "";
+    entrou(data.user);
+  });
+  const {data} = await sb.auth.getSession();
+  if (data && data.session) entrou(data.session.user); else saiu();
+};
+}
+</script>
+<script type="module">
+// Mesmo projeto e mesma chave pública do index: a sessão de quem já está
+// logado no site vale aqui também (mesmo domínio, mesmo armazenamento).
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const URL = "https://ixoucxcbategvjfdgmti.supabase.co";
+const CHAVE = "sb_publishable_p45Gm13xcRkIAMhR_tfkrg_LJHOGTja";
+window.__iniciarBolao(createClient(URL, CHAVE));
+</script>
+</body>
+</html>
