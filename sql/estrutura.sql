@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict IC8BMvAtDfYTfSVpSeWf6vR90O8N6oEFoKF9IafQJe7FF3BvPfjCJw0RbDZMKuu
+\restrict lZAVw9QZLj1eJIxHW8LpTFSSiDQnWMMFzOfaS9iT6wPV03NDDdVCsZBvun9HERs
 
 -- Dumped from database version 17.6
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg26.04+1)
@@ -1082,6 +1082,265 @@ begin
      and new.data > coalesce(u.cotacao_em, date '1900-01-01');
   return new;
 end $$;
+
+
+--
+-- Name: bolao_aberto(smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_aberto(p_jogo smallint) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select j.inicio > now() from bolao_jogo j where j.id = p_jogo), false)
+     and not coalesce((select p.bloqueado from perfil p where p.id = auth.uid()), false)
+$$;
+
+
+--
+-- Name: bolao_buscar_placar(boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_buscar_placar(p_forcar boolean DEFAULT false) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  cfg    record;
+  r      record;
+  ev     jsonb;
+  casa   jsonb;
+  fora   jsonb;
+  ncasa  text;
+  nfora  text;
+  estado text;
+  nome   text;
+  st     text;
+  gm     smallint;
+  gv     smallint;
+  j      record;
+  n      int := 0;
+  novo   bigint;
+begin
+  select * into cfg from bolao_config where id = 1;
+  if cfg is null then return 'sem configuração'; end if;
+
+  -- (1) resposta do pedido anterior
+  if cfg.ultimo_pedido is not null then
+    select status_code, content into r from net._http_response where id = cfg.ultimo_pedido;
+    if found then
+      if r.status_code = 200 then
+        for ev in select value from jsonb_array_elements((r.content::jsonb) -> 'events') loop
+          select c into casa from jsonb_array_elements(ev -> 'competitions' -> 0 -> 'competitors') c where c ->> 'homeAway' = 'home';
+          select c into fora from jsonb_array_elements(ev -> 'competitions' -> 0 -> 'competitors') c where c ->> 'homeAway' = 'away';
+          if casa is null or fora is null then continue; end if;
+          ncasa  := coalesce(casa -> 'team' ->> 'displayName', '') || ' ' || coalesce(casa -> 'team' ->> 'shortDisplayName', '');
+          nfora  := coalesce(fora -> 'team' ->> 'displayName', '') || ' ' || coalesce(fora -> 'team' ->> 'shortDisplayName', '');
+          estado := ev -> 'status' -> 'type' ->> 'state';   -- pre / in / post
+          nome   := ev -> 'status' -> 'type' ->> 'name';    -- STATUS_HALFTIME etc.
+          st := case when estado = 'post' then 'FINISHED'
+                     when estado = 'in' and nome = 'STATUS_HALFTIME' then 'PAUSED'
+                     when estado = 'in' then 'IN_PLAY'
+                     else 'TIMED' end;
+          gm := case when casa ->> 'score' ~ '^\d+$' then (casa ->> 'score')::smallint end;
+          gv := case when fora ->> 'score' ~ '^\d+$' then (fora ->> 'score')::smallint end;
+          for j in select id, busca_m, busca_v from bolao_jogo
+                   where rodada = 38 and not manual and busca_m is not null loop
+            if ncasa ~* j.busca_m and nfora ~* j.busca_v then
+              update bolao_jogo
+                 set status = st,
+                     gols_m = case when st in ('IN_PLAY', 'PAUSED', 'FINISHED') and gm is not null then gm else gols_m end,
+                     gols_v = case when st in ('IN_PLAY', 'PAUSED', 'FINISHED') and gv is not null then gv else gols_v end,
+                     atualizado = now()
+               where id = j.id;
+              n := n + 1;
+            end if;
+          end loop;
+        end loop;
+        update bolao_config set ultima_leitura = now(), ultimo_http = 200, ultimo_erro = null,
+                                jogos_achados = n, ultimo_pedido = null where id = 1;
+      else
+        update bolao_config set ultima_leitura = now(), ultimo_http = r.status_code,
+                                ultimo_erro = left(r.content, 300), ultimo_pedido = null where id = 1;
+      end if;
+    end if;
+  end if;
+
+  -- (2) pedido novo
+  if p_forcar or now() between cfg.janela_ini and cfg.janela_fim then
+    select net.http_get(url := cfg.url) into novo;
+    update bolao_config set ultimo_pedido = novo where id = 1;
+  end if;
+
+  return 'ok: ' || n || ' jogos atualizados';
+end
+$_$;
+
+
+--
+-- Name: bolao_meu_palpite(smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_meu_palpite(p_rodada smallint DEFAULT 38) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select a.palpites
+  from bolao_aposta a
+  join auth.users u on lower(u.email) = lower(a.email)
+  where u.id = auth.uid() and a.rodada = p_rodada
+$$;
+
+
+--
+-- Name: bolao_palpite_de(text, smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_palpite_de(p_nome text, p_rodada smallint DEFAULT 38) RETURNS TABLE(nome text, palpites jsonb)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not exists (select 1 from bolao_jogo where rodada = p_rodada and inicio <= now()) then
+    raise exception 'Os palpites dos outros aparecem quando a bola rolar, às 21h30.';
+  end if;
+  return query
+    select btrim(a.nome), a.palpites
+    from bolao_aposta a
+    where a.rodada = p_rodada and btrim(a.nome) = btrim(p_nome);
+end
+$$;
+
+
+--
+-- Name: bolao_palpites_todos(smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_palpites_todos(p_rodada smallint DEFAULT 38) RETURNS SETOF jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select palpites from bolao_aposta where rodada = p_rodada
+$$;
+
+
+--
+-- Name: bolao_placar(smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_placar(p_rodada smallint DEFAULT 38) RETURNS TABLE(pos bigint, nome text, pontos bigint, cravados bigint, acertos bigint)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with x as (
+    select a.id, a.nome,
+      coalesce(sum(case
+        when j.gols_m is null or j.gols_v is null then 0
+        when (a.palpites -> j.id::text ->> 0)::int = j.gols_m
+         and (a.palpites -> j.id::text ->> 1)::int = j.gols_v then 10
+        when sign((a.palpites -> j.id::text ->> 0)::int - (a.palpites -> j.id::text ->> 1)::int)
+           = sign(j.gols_m - j.gols_v) then 5
+        else 0 end), 0)::bigint as pontos,
+      count(*) filter (where j.gols_m is not null
+        and (a.palpites -> j.id::text ->> 0)::int = j.gols_m
+        and (a.palpites -> j.id::text ->> 1)::int = j.gols_v) as cravados,
+      count(*) filter (where j.gols_m is not null
+        and sign((a.palpites -> j.id::text ->> 0)::int - (a.palpites -> j.id::text ->> 1)::int) = sign(j.gols_m - j.gols_v)
+        and not ((a.palpites -> j.id::text ->> 0)::int = j.gols_m
+             and (a.palpites -> j.id::text ->> 1)::int = j.gols_v)) as acertos
+    from bolao_aposta a
+    join bolao_jogo j on j.rodada = a.rodada
+    where a.rodada = p_rodada
+    group by a.id, a.nome
+  )
+  select rank() over (order by x.pontos desc, x.cravados desc) as pos,
+         btrim(x.nome) as nome, x.pontos, x.cravados, x.acertos
+  from x
+  order by pos, nome
+$$;
+
+
+--
+-- Name: bolao_ranking(smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_ranking(p_rodada smallint DEFAULT 38) RETURNS TABLE(pos bigint, apelido text, pontos bigint, cravados bigint, acertos bigint, palpites bigint, eu boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with x as (
+    select p.usuario_id,
+      coalesce(sum(case
+        when j.gols_m is null or j.gols_v is null then 0
+        when p.gm = j.gols_m and p.gv = j.gols_v then 10
+        when sign(p.gm - p.gv) = sign(j.gols_m - j.gols_v) then 5
+        else 0 end), 0)::bigint as pontos,
+      count(*) filter (where j.gols_m is not null and p.gm = j.gols_m and p.gv = j.gols_v) as cravados,
+      count(*) filter (where j.gols_m is not null
+                         and sign(p.gm - p.gv) = sign(j.gols_m - j.gols_v)
+                         and not (p.gm = j.gols_m and p.gv = j.gols_v)) as acertos,
+      count(*) as palpites
+    from bolao_palpite p
+    join bolao_jogo j on j.id = p.jogo_id
+    where j.rodada = p_rodada
+    group by p.usuario_id
+  )
+  select rank() over (order by x.pontos desc, x.cravados desc) as pos,
+         pf.apelido, x.pontos, x.cravados, x.acertos, x.palpites,
+         x.usuario_id = auth.uid() as eu
+  from x
+  join perfil pf on pf.id = x.usuario_id
+  where not pf.bloqueado
+  order by pos, pf.apelido
+$$;
+
+
+--
+-- Name: bolao_registrar(text, text, text, jsonb, smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bolao_registrar(p_nome text, p_email text, p_telefone text, p_palpites jsonb, p_rodada smallint DEFAULT 38) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  j     record;
+  v     jsonb;
+  gm    int;
+  gv    int;
+  limpo jsonb := '{}'::jsonb;
+begin
+  if exists (select 1 from bolao_jogo where rodada = p_rodada and inicio <= now()) then
+    raise exception 'Palpites encerrados: os jogos já começaram.';
+  end if;
+  if char_length(btrim(coalesce(p_nome, ''))) < 2 then raise exception 'Preencha o nome.'; end if;
+  if coalesce(p_email, '') !~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then raise exception 'E-mail inválido.'; end if;
+
+  for j in select id from bolao_jogo where rodada = p_rodada order by id loop
+    v := p_palpites -> (j.id::text);
+    if v is null or jsonb_typeof(v) <> 'array' or jsonb_array_length(v) <> 2 then
+      raise exception 'Faltou o palpite de algum jogo.';
+    end if;
+    begin
+      gm := (v ->> 0)::int;  gv := (v ->> 1)::int;
+    exception when others then
+      raise exception 'Palpite inválido.';
+    end;
+    if gm is null or gv is null or gm not between 0 and 20 or gv not between 0 and 20 then
+      raise exception 'Palpite inválido.';
+    end if;
+    limpo := limpo || jsonb_build_object(j.id::text, jsonb_build_array(gm, gv));
+  end loop;
+
+  insert into bolao_aposta (rodada, nome, email, telefone, palpites)
+  values (p_rodada, btrim(p_nome), lower(btrim(p_email)), left(btrim(coalesce(p_telefone, '')), 20), limpo)
+  on conflict (rodada, lower(email)) do update
+     set nome = excluded.nome,
+         telefone = coalesce(nullif(excluded.telefone, ''), bolao_aposta.telefone),
+         palpites = excluded.palpites, atualizado_em = now();
+  return 'ok';
+end
+$_$;
 
 
 --
@@ -4322,6 +4581,99 @@ CREATE TABLE public.barra (
 
 
 --
+-- Name: bolao_aposta; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bolao_aposta (
+    id bigint NOT NULL,
+    rodada smallint DEFAULT 38 NOT NULL,
+    nome text NOT NULL,
+    email text NOT NULL,
+    telefone text DEFAULT ''::text NOT NULL,
+    palpites jsonb NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    atualizado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT bolao_aposta_email_check CHECK ((email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text)),
+    CONSTRAINT bolao_aposta_nome_check CHECK (((char_length(btrim(nome)) >= 2) AND (char_length(btrim(nome)) <= 60)))
+);
+
+
+--
+-- Name: bolao_aposta_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bolao_aposta_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bolao_aposta_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bolao_aposta_id_seq OWNED BY public.bolao_aposta.id;
+
+
+--
+-- Name: bolao_config; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bolao_config (
+    id integer DEFAULT 1 NOT NULL,
+    token text,
+    url text DEFAULT 'https://api.football-data.org/v4/competitions/BSA/matches?matchday=38'::text NOT NULL,
+    janela_ini timestamp with time zone DEFAULT '2026-12-03 00:15:00+00'::timestamp with time zone NOT NULL,
+    janela_fim timestamp with time zone DEFAULT '2026-12-03 03:45:00+00'::timestamp with time zone NOT NULL,
+    ultimo_pedido bigint,
+    ultima_leitura timestamp with time zone,
+    ultimo_http integer,
+    ultimo_erro text,
+    jogos_achados integer,
+    CONSTRAINT bolao_config_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: bolao_jogo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bolao_jogo (
+    id smallint NOT NULL,
+    rodada smallint NOT NULL,
+    mandante text NOT NULL,
+    visitante text NOT NULL,
+    inicio timestamp with time zone NOT NULL,
+    gols_m smallint,
+    gols_v smallint,
+    status text,
+    atualizado timestamp with time zone,
+    manual boolean DEFAULT false NOT NULL,
+    busca_m text,
+    busca_v text,
+    CONSTRAINT bolao_jogo_gols_m_check CHECK ((gols_m >= 0)),
+    CONSTRAINT bolao_jogo_gols_v_check CHECK ((gols_v >= 0))
+);
+
+
+--
+-- Name: bolao_palpite; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bolao_palpite (
+    usuario_id uuid DEFAULT auth.uid() NOT NULL,
+    jogo_id smallint NOT NULL,
+    gm smallint NOT NULL,
+    gv smallint NOT NULL,
+    atualizado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT bolao_palpite_gm_check CHECK (((gm >= 0) AND (gm <= 20))),
+    CONSTRAINT bolao_palpite_gv_check CHECK (((gv >= 0) AND (gv <= 20)))
+);
+
+
+--
 -- Name: carteira; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5730,6 +6082,13 @@ ALTER TABLE ONLY public.assinatura ALTER COLUMN id SET DEFAULT nextval('public.a
 
 
 --
+-- Name: bolao_aposta id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_aposta ALTER COLUMN id SET DEFAULT nextval('public.bolao_aposta_id_seq'::regclass);
+
+
+--
 -- Name: carteira id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5864,6 +6223,38 @@ ALTER TABLE ONLY public.assinatura
 
 ALTER TABLE ONLY public.barra
     ADD CONSTRAINT barra_pkey PRIMARY KEY (ativo, data);
+
+
+--
+-- Name: bolao_aposta bolao_aposta_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_aposta
+    ADD CONSTRAINT bolao_aposta_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bolao_config bolao_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_config
+    ADD CONSTRAINT bolao_config_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bolao_jogo bolao_jogo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_jogo
+    ADD CONSTRAINT bolao_jogo_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bolao_palpite bolao_palpite_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_palpite
+    ADD CONSTRAINT bolao_palpite_pkey PRIMARY KEY (usuario_id, jogo_id);
 
 
 --
@@ -6352,6 +6743,13 @@ CREATE UNIQUE INDEX barra_ativo_data_uk ON public.barra USING btree (ativo, data
 
 
 --
+-- Name: bolao_aposta_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX bolao_aposta_email ON public.bolao_aposta USING btree (rodada, lower(email));
+
+
+--
 -- Name: carteira_nome_unico; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6666,6 +7064,22 @@ ALTER TABLE ONLY public.aposta
 
 ALTER TABLE ONLY public.assinatura
     ADD CONSTRAINT assinatura_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.perfil(id) ON DELETE CASCADE;
+
+
+--
+-- Name: bolao_palpite bolao_palpite_jogo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_palpite
+    ADD CONSTRAINT bolao_palpite_jogo_id_fkey FOREIGN KEY (jogo_id) REFERENCES public.bolao_jogo(id);
+
+
+--
+-- Name: bolao_palpite bolao_palpite_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bolao_palpite
+    ADD CONSTRAINT bolao_palpite_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 
 --
@@ -7199,6 +7613,65 @@ ALTER TABLE public.barra ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY barra_le ON public.barra FOR SELECT USING (true);
+
+
+--
+-- Name: bolao_jogo bj_le; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bj_le ON public.bolao_jogo FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: bolao_jogo bj_le_anon; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bj_le_anon ON public.bolao_jogo FOR SELECT TO anon USING (true);
+
+
+--
+-- Name: bolao_aposta; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bolao_aposta ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bolao_config; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bolao_config ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bolao_jogo; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bolao_jogo ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bolao_palpite; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bolao_palpite ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bolao_palpite bp_alt; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bp_alt ON public.bolao_palpite FOR UPDATE TO authenticated USING (((usuario_id = auth.uid()) AND public.bolao_aberto(jogo_id))) WITH CHECK (((usuario_id = auth.uid()) AND public.bolao_aberto(jogo_id)));
+
+
+--
+-- Name: bolao_palpite bp_ins; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bp_ins ON public.bolao_palpite FOR INSERT TO authenticated WITH CHECK (((usuario_id = auth.uid()) AND public.bolao_aberto(jogo_id)));
+
+
+--
+-- Name: bolao_palpite bp_le; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bp_le ON public.bolao_palpite FOR SELECT TO authenticated USING ((usuario_id = auth.uid()));
 
 
 --
@@ -8046,5 +8519,5 @@ CREATE POLICY voto_por ON public.voto FOR INSERT TO authenticated WITH CHECK (((
 -- PostgreSQL database dump complete
 --
 
-\unrestrict IC8BMvAtDfYTfSVpSeWf6vR90O8N6oEFoKF9IafQJe7FF3BvPfjCJw0RbDZMKuu
+\unrestrict lZAVw9QZLj1eJIxHW8LpTFSSiDQnWMMFzOfaS9iT6wPV03NDDdVCsZBvun9HERs
 
