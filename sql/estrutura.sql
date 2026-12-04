@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict lZAVw9QZLj1eJIxHW8LpTFSSiDQnWMMFzOfaS9iT6wPV03NDDdVCsZBvun9HERs
+\restrict NXJoTkDy6uA0xPP4MT6f5gn7HmFb1mxhUOe5chjcieKokbQ2PwWSAwaft0CGRDL
 
 -- Dumped from database version 17.6
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg26.04+1)
@@ -2944,6 +2944,8 @@ declare
   k1 real; k2 real; k3 real;
   s1 real; s2 real; s3 real;
   n int; amp real; ult real; ser real[]; ser3 real[];
+  v_min int := 2;       -- entra na lista já no segundo pregão
+  curto boolean;        -- papel recém-listado: menos de p_media pregões
 begin
   k1 := 2.0 / (p_curta + 1);
   k2 := 2.0 / (p_media + 1);
@@ -2959,22 +2961,34 @@ begin
            end as liq
       from barra b group by b.ativo
   loop
-    if r.q < p_media then continue; end if;
+    -- antes o corte era p_media e o papel novo não aparecia em lista nenhuma.
+    -- Agora ele entra desde o começo, com as três médias correndo a partir do
+    -- primeiro fechamento. Quem já tem p_media pregões segue pela semeadura
+    -- antiga, então nenhum número existente muda.
+    if r.q < v_min then continue; end if;
+    curto := r.q < p_media;
+
     e1 := null; e2 := null; e3 := null;
     s1 := 0; s2 := 0; s3 := 0;
     n := 0; amp := 0; ult := null; ser := '{}'; ser3 := '{}';
     for v in select b.fechamento as f, b.maxima as mx, b.minima as mn
                from barra b where b.ativo = r.a order by b.data loop
       n := n + 1;
-      if n <= p_curta then s1 := s1 + v.f; end if;
-      if n =  p_curta then e1 := s1 / p_curta; end if;
-      if n >  p_curta then e1 := v.f * k1 + e1 * (1 - k1); end if;
-      if n <= p_media then s2 := s2 + v.f; end if;
-      if n =  p_media then e2 := s2 / p_media; end if;
-      if n >  p_media then e2 := v.f * k2 + e2 * (1 - k2); end if;
-      if n <= p_longa then s3 := s3 + v.f; end if;
-      if n =  p_longa then e3 := s3 / p_longa; end if;
-      if n >  p_longa then e3 := v.f * k3 + e3 * (1 - k3); end if;
+      if curto then
+        e1 := case when e1 is null then v.f else v.f * k1 + e1 * (1 - k1) end;
+        e2 := case when e2 is null then v.f else v.f * k2 + e2 * (1 - k2) end;
+        e3 := case when e3 is null then v.f else v.f * k3 + e3 * (1 - k3) end;
+      else
+        if n <= p_curta then s1 := s1 + v.f; end if;
+        if n =  p_curta then e1 := s1 / p_curta; end if;
+        if n >  p_curta then e1 := v.f * k1 + e1 * (1 - k1); end if;
+        if n <= p_media then s2 := s2 + v.f; end if;
+        if n =  p_media then e2 := s2 / p_media; end if;
+        if n >  p_media then e2 := v.f * k2 + e2 * (1 - k2); end if;
+        if n <= p_longa then s3 := s3 + v.f; end if;
+        if n =  p_longa then e3 := s3 / p_longa; end if;
+        if n >  p_longa then e3 := v.f * k3 + e3 * (1 - k3); end if;
+      end if;
       if v.mx is not null and v.mn is not null and v.f > 0 then
         amp := amp + (v.mx - v.mn) / v.f;
       end if;
@@ -8519,5 +8533,5 @@ CREATE POLICY voto_por ON public.voto FOR INSERT TO authenticated WITH CHECK (((
 -- PostgreSQL database dump complete
 --
 
-\unrestrict lZAVw9QZLj1eJIxHW8LpTFSSiDQnWMMFzOfaS9iT6wPV03NDDdVCsZBvun9HERs
+\unrestrict NXJoTkDy6uA0xPP4MT6f5gn7HmFb1mxhUOe5chjcieKokbQ2PwWSAwaft0CGRDL
 
