@@ -38,14 +38,14 @@ lead | 2
 lead_nota | 0
 lifecycle_abandoned_artifacts | 0
 messages | 0
-messages_2026_12_01 | 0
-messages_2026_12_02 | 0
 messages_2026_12_03 | 0
 messages_2026_12_04 | 0
 messages_2026_12_05 | 0
 messages_2026_12_06 | 0
 messages_2026_12_07 | 0
-mfa_amr_claims | 41
+messages_2026_12_08 | 0
+messages_2026_12_09 | 0
+mfa_amr_claims | 42
 mfa_challenges | 0
 mfa_factors | 0
 mfa_recovery_code_sets | 0
@@ -69,7 +69,7 @@ peso_atual_backup | 46
 posicao | 1158
 rebalanceamento | 1646
 referencia | 11
-refresh_tokens | 322
+refresh_tokens | 323
 regra | 80
 resumo | 119
 retorno_dia | 9775
@@ -87,7 +87,7 @@ scim_users | 0
 secrets | 0
 seguidor | 3
 seguindo | 0
-sessions | 41
+sessions | 42
 sso_domains | 0
 sso_providers | 0
 subscription | 0
