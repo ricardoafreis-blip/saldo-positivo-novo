@@ -3,7 +3,7 @@ _http_response | 181
 aposta | 15
 assinatura | 0
 audit_log_entries | 0
-barra | 265546
+barra | 266029
 bolao_aposta | 11
 bolao_config | 1
 bolao_jogo | 10
@@ -19,7 +19,7 @@ conta_arquivada | 0
 copa | 74
 copa_jogo | 4
 copa_vaga | 6
-cotacao_hora | 273080
+cotacao_hora | 275645
 cotacao_viva | 515
 custom_oauth_providers | 0
 duelo | 7
@@ -59,7 +59,7 @@ oauth_clients | 0
 oauth_consents | 0
 objects | 0
 one_time_tokens | 0
-oscilacao | 264732
+oscilacao | 265215
 oscilacao_foto | 499
 papel_fila | 238
 parametro | 1
