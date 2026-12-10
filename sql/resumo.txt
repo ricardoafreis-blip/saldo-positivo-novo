@@ -16,7 +16,7 @@ carteira | 119
 ciclo | 2
 conquista | 24
 conta_arquivada | 0
-copa | 78
+copa | 79
 copa_jogo | 4
 copa_vaga | 6
 cotacao_hora | 275645
@@ -73,9 +73,9 @@ refresh_tokens | 323
 regra | 80
 resumo | 119
 retorno_dia | 9893
-rodada | 462
+rodada | 468
 rodada_gabarito | 1635
-rodada_papel | 4104
+rodada_papel | 4158
 s3_multipart_uploads | 0
 s3_multipart_uploads_parts | 0
 saml_providers | 0
@@ -90,7 +90,7 @@ seguindo | 0
 sessions | 42
 sso_domains | 0
 sso_providers | 0
-subscription | 1
+subscription | 0
 time_ | 2
 time_carteira_dia | 69
 time_ciclo_membro | 7
