@@ -48,8 +48,9 @@ h2{font-size:clamp(22px,2.4vw,30px);line-height:1.15;margin:0 0 6px;letter-spaci
 .card .o{margin:0;font-size:15px;color:var(--mu)}
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--ru);padding-top:10px}
 .tres b{display:block;font-size:22px;font-weight:800;letter-spacing:-.01em}.tres span{font-size:13px;color:var(--mu);line-height:1.3;display:block}
-.vd{font-size:14px;margin:0}.vd b{font-weight:700}
-.ver{color:var(--ac);font-weight:700;font-size:15px}
+.vd{font-size:14px;margin:0}
+.mini svg{display:block;width:100%;height:96px}.mini .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mu);margin-top:4px}.mini .lg i{display:inline-block;width:14px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}.vd b{font-weight:700}
+.ver{color:var(--ac);font-weight:700;font-size:15px}.barra{display:flex;flex-wrap:wrap;gap:8px 22px;border-top:1px solid var(--ru);padding-top:10px;margin-top:auto}.barra .ver:hover{text-decoration:underline}
 .det[hidden],.lista[hidden]{display:none}
 .voltar{font:inherit;background:none;border:none;color:var(--ac);font-weight:700;cursor:pointer;padding:0;margin:0 0 14px}
 .dg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-top:16px}
@@ -171,11 +172,20 @@ function st(V,D){let m=-Infinity,q=0,qi=0;for(let i=0;i<V.length;i++){m=Math.max
   const anos=(new Date(D[D.length-1])-new Date(D[0]))/864e5/365.25;return{tot:V[V.length-1]/V[0]-1,aa:(V[V.length-1]/V[0])**(1/anos)-1,q,qd:D[qi],p:isFinite(p)?p:null}}
 function anosFrente(V,B,D){const fy={};for(let i=0;i<D.length;i++){const y=D[i].slice(0,4);fy[y]=fy[y]||{i0:i};fy[y].i1=i}let a=0,n=0,prev=null;
   for(const y of Object.keys(fy).sort()){const {i0,i1}=fy[y],s=prev??i0;if(i1>s){n++;if(V[i1]/V[s]>B[i1]/B[s])a++}prev=i1}return{a,n}}
+function mini(c){const W=300,H=96,N=c.V.length,S=[c.V,c.B,c.R].map(s=>s.map(v=>v/s[0]));const all=S.flat().filter(v=>v>0),lo=Math.log(Math.min(...all)),hi=Math.log(Math.max(...all));
+  const px=i=>(i/(N-1)*W).toFixed(1),py=v=>(4+(1-(Math.log(v)-lo)/(hi-lo||1))*(H-8)).toFixed(1),pth=s=>s.map((v,i)=>(i?'L':'M')+px(i)+','+py(v)).join('');
+  const tot=s=>s[s.length-1]-1,sg=x=>(x>=0?'+':'')+pc(x,0),ixn=c.ix.split(' ')[0],rfn=c.m==='us'?'Tesouro':'CDI';
+  return `<div class="mini"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.nome)}, ${esc(ixn)} e ${esc(rfn)} desde ${esc(mes(c.D[0]))}">
+    <path d="${pth(S[2])}" fill="none" stroke="var(--ix)" stroke-width="1.5" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
+    <path d="${pth(S[1])}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
+    <path d="${pth(S[0])}" fill="none" stroke="var(--ac)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="lg"><span><i style="border-color:var(--ac)"></i>${esc(c.nome)} ${esc(sg(tot(S[0])))}</span><span><i style="border-color:var(--ink);border-top-style:dashed"></i>${esc(ixn)} ${esc(sg(tot(S[1])))}</span><span><i style="border-color:var(--ix);border-top-style:dotted"></i>${esc(rfn)} ${esc(sg(tot(S[2])))}</span></div></div>`}
 function card(c){const s=st(c.V,c.D),b=st(c.B,c.D),f=anosFrente(c.V,c.B,c.D),n=c.linhas(c.l).filter(z=>!z.vend).length;
   return `<button type="button" class="pn card" data-c="${esc(c.k)}"><div class="cab"><div><h3>${esc(c.nome)}</h3><span style="font-size:14px;color:var(--mu)">${esc(c.estilo)}</span></div><span class="bad">${c.m==='br'?'Brasil · R$':'EUA · US$'}</span></div>
     <p class="o">${esc(c.o)}</p>
     <div class="tres"><div><b>${esc(pc(s.aa))}</b><span>por ano · índice ${esc(pc(b.aa))}</span></div><div><b>${esc(pc(s.q,0))}</b><span>pior queda · índice ${esc(pc(b.q,0))}</span></div><div><b>${n}</b><span>ações · troca ${esc(c.troca)}</span></div></div>
-    <p class="vd">À frente do ${esc(c.ix.split(' ')[0])} em <b>${f.a} de ${f.n} anos</b> desde ${esc(c.D[0].slice(0,4))}.</p><span class="ver">Ver as ${n} ações →</span></button>`}
+    ${mini(c)}
+    <p class="vd">À frente do ${esc(c.ix.split(' ')[0])} em <b>${f.a} de ${f.n} anos</b> desde ${esc(c.D[0].slice(0,4))}.</p><div class="barra"><span class="ver">Ver as ${n} ações →</span>${HIST[c.k]?'<span class="ver" data-h="1">Histórico mês a mês →</span>':''}</div></button>`}
 // comparação: crescimento, quedas e tabela; "protegida" = carteira − índice + juros (aluguel do BOVA11 1% ao ano; nos EUA, venda pelo futuro)
 let CM='br',CV='n';const CORC={grev:'var(--ac)',surp:'var(--c2)',qm:'var(--c3)',ls:'var(--c4)',fc:'var(--ac)',sh:'var(--c2)',nq:'var(--c3)',nqb:'var(--c4)'};
 function protegida(c){const out=[1],alu=c.m==='br'?.01:0;for(let i=1;i<c.V.length;i++){const dt=(new Date(c.D[i])-new Date(c.D[i-1]))/864e5/365.25;
@@ -208,13 +218,13 @@ function desenha(el,L,queda){if(!el)return;const W=el.clientWidth||640,H=el.clie
    ${L.map((l,j)=>`<path d="${val[j].map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+','+py(v).toFixed(1)).join('')}" fill="none" stroke="${l.cor}" stroke-width="${l.dash?1.6:2.2}"${l.dash?` stroke-dasharray="${l.dash}"`:''}/>`).join('')}</svg>`}
 function lista(){compara();const cs=C.filter(c=>MERC==='todas'||c.m===MERC);$('#cards').innerHTML=cs.map(card).join('')||'<p>Nenhuma carteira.</p>';
   for(const b of document.querySelectorAll('[data-m]'))b.setAttribute('aria-pressed',String(b.dataset.m===MERC))}
-function grafico(c,V,B){const el=$('#g');if(!el)return;const W=el.clientWidth||600,H=el.clientHeight||280,ml=58,mr=12,mt=10,mb=24,N=V.length,cap=10000;
-  const all=[...V.map(x=>x/V[0]*cap),...B.map(x=>x/B[0]*cap)],lo=Math.min(...all)*.95,hi=Math.max(...all)*1.05,px=i=>ml+i/(N-1)*(W-ml-mr),py=v=>mt+(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)))*(H-mt-mb);
+function grafico(c,V,B,R){const el=$('#g');if(!el)return;const W=el.clientWidth||600,H=el.clientHeight||280,ml=58,mr=12,mt=10,mb=24,N=V.length,cap=10000;
+  const all=[...V.map(x=>x/V[0]*cap),...B.map(x=>x/B[0]*cap),...(R||[]).map(x=>x/R[0]*cap)],lo=Math.min(...all)*.95,hi=Math.max(...all)*1.05,px=i=>ml+i/(N-1)*(W-ml-mr),py=v=>mt+(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)))*(H-mt-mb);
   const path=S=>S.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+','+py(v/S[0]*cap).toFixed(1)).join('');
   const tk=[5e3,1e4,2e4,4e4,8e4,16e4].filter(t=>t>=lo&&t<=hi),anos=[...new Set(c.D.map(d=>d.slice(0,4)))].filter((y,i)=>W>520||i%2===0);
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.moeda)} 10 mil na carteira e no índice desde ${esc(mes(c.D[0]))}">${tk.map(t=>`<line x1="${ml}" x2="${W-mr}" y1="${py(t)}" y2="${py(t)}" stroke="var(--ru)"/><text x="${ml-6}" y="${py(t)+4}" text-anchor="end">${nf(t/1000)} mil</text>`).join('')}
     ${anos.map(y=>{const i=c.D.findIndex(d=>d.startsWith(y));return i>=0?`<text x="${px(i)}" y="${H-6}">${y}</text>`:''}).join('')}
-    <path d="${path(B)}" fill="none" stroke="var(--ix)" stroke-width="2"/><path d="${path(V)}" fill="none" stroke="var(--ac)" stroke-width="2.5"/></svg>`}
+    ${R?`<path d="${path(R)}" fill="none" stroke="var(--ix)" stroke-width="1.6" stroke-dasharray="2 3"/>`:''}<path d="${path(B)}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${path(V)}" fill="none" stroke="var(--ac)" stroke-width="2.5"/></svg>`}
 function detalhe(k){const c=C.find(x=>x.k===k);if(!c){fecha();return}$('#lista').hidden=true;$('#det').hidden=false;
   const V=mistura(c.V,c.R,c.D,RV),B=mistura(c.B,c.R,c.D,RV),s=st(V,c.D),b=st(B,c.D),f=anosFrente(V,B,c.D),cap=10000,ls=c.linhas(c.l),comp=ls.filter(z=>!z.vend),w=100/comp.length;
   const fim=cap*(1+s.tot),bfim=cap*(1+b.tot);
@@ -228,16 +238,16 @@ function detalhe(k){const c=C.find(x=>x.k===k);if(!c){fecha();return}$('#lista')
        <div><b>${esc(pc(s.aa))}</b><span>por ano · índice ${esc(pc(b.aa))}</span></div>
        <div><b>${esc(pc(s.q,0))}</b><span>a maior queda, do topo ao fundo (até ${esc(mes(s.qd))}): cada ${esc(c.moeda)} 10 mil chegou a valer ${esc(c.moeda)} ${nf(cap*(1+s.q)/1000,1)} mil · índice ${esc(pc(b.q,0))}</span></div>
        <div><b>${esc(pc(s.p,0))}</b><span>no pior período de 12 meses · índice ${esc(pc(b.p,0))}</span></div></div>
-     <div class="fig" id="g" style="margin-top:14px"></div><div class="leg"><span><i style="background:var(--ac)"></i>${esc(c.nome)}</span><span><i style="background:var(--ix)"></i>${esc(c.ix)}</span></div>
+     <div class="fig" id="g" style="margin-top:14px"></div><div class="leg"><span><i style="background:var(--ac)"></i>${esc(c.nome)}</span><span><i style="background:var(--ink)"></i>${esc(c.ix)}</span><span><i style="background:var(--ix)"></i>${esc(c.rf)}</span></div>
      <p class="vd" style="margin-top:10px">Ficou à frente do índice em <b>${f.a} de ${f.n} anos</b>. A lista troca ${esc(c.troca)}.</p></div>
     <div class="pn"><h3 style="margin:0 0 6px">As ${comp.length} ações de hoje${ls.length>comp.length?` e as ${ls.length-comp.length} vendidas`:''}</h3>
      <div class="scroll" style="max-height:560px;overflow-y:auto"><table><thead><tr><th>Ação</th><th class="n">Peso</th><th class="n">Preço</th><th>Por que está aqui</th></tr></thead><tbody>
       ${ls.map(z=>`<tr><td><span class="tk">${esc(z.t)}</span><span class="nm">${esc(z.n||'')}</span></td><td class="n">${z.vend?'vendida':esc(nf((z.w!=null?100*z.w:w)*RV,1))+'%'}</td><td class="n">${z.p!=null?esc(c.moeda+' '+nf(z.p,2)):'—'}</td><td class="pq">${esc(z.pq)}</td></tr>`).join('')}
       ${RV<1?`<tr><td><span class="tk">${esc(c.rf)}</span></td><td class="n">${nf(100-100*RV)}%</td><td></td><td class="pq">Renda fixa, para cair menos.</td></tr>`:''}</tbody></table></div>
      <div class="acoes"><a class="b" href="${esc(link)}">Montar a minha com esta carteira</a><button type="button" class="b l" id="copia">Copiar a lista</button></div><p id="copiado" style="color:var(--mu);margin:8px 0 0;font-size:14px"></p></div></div>
-   ${HIST[c.k]?`<div class="pn" style="margin-top:18px"><h3 style="margin:0 0 4px">Mês a mês</h3><p style="margin:0 0 10px;color:var(--mu);font-size:14px">Quais ações a carteira teve em cada mês, quanto deu, os proventos e por que cada ação entrou ou saiu. Abra um mês para ver.</p><div id="hist"><p>Carregando…</p></div></div>`:''}`;
+   ${HIST[c.k]?`<div class="pn" id="hp" style="margin-top:18px"><h3 style="margin:0 0 4px">Mês a mês</h3><p style="margin:0 0 10px;color:var(--mu);font-size:14px">Quais ações a carteira teve em cada mês, quanto deu, os proventos e por que cada ação entrou ou saiu. Abra um mês para ver.</p><div id="hist"><p>Carregando…</p></div></div>`:''}`;
   if(HIST[c.k])historico(c);
-  requestAnimationFrame(()=>grafico(c,V,B));
+  requestAnimationFrame(()=>grafico(c,V,B,c.R));
   $('#copia').onclick=()=>{const txt=comp.map(z=>`${z.t} ${nf((z.w!=null?100*z.w:w)*RV,1)}%`).join('\n')+(RV<1?`\n${c.rf} ${nf(100-100*RV)}%`:'');navigator.clipboard?.writeText(txt).then(()=>{$('#copiado').textContent='Lista copiada.'},()=>{})}}
 function placar(P){if(!P||!P.carteiras?.length)return;const NM={grev:'Descontadas',surp:'Crescimento',qm:'Consolidadas',fc:'Fora da curva',sh:'Devolvem ao acionista',nq:'Nasdaq constante',nqb:'Nasdaq explosiva'};
   const sg=x=>x==null?'—':(x<0?'−':'+')+nf(Math.abs(100*x),1)+'%',cor=x=>x==null?'':(x>=0?'color:var(--ok)':'color:var(--neg)');
@@ -250,13 +260,13 @@ function placar(P){if(!P||!P.carteiras?.length)return;const NM={grev:'Descontada
   $('#n-placar').textContent=`Cartas publicadas: ${P.publicacoes.join(', ')}. Preços do Brasil até ${P.ate.br}; dos EUA até ${P.ate.us}. Pesos iguais na data da carta; Brasil com dividendos e JCP oficiais da B3; EUA só preço; sem custos e sem impostos. Resultado passado não garante o futuro.`;
   $('#placar').hidden=false}
 function fecha(){$('#det').hidden=true;$('#lista').hidden=false}
-function rota(sobe){const k=new URLSearchParams(location.hash.slice(1)).get('c');if(k){detalhe(k);if(sobe)$('#det').scrollIntoView({block:'start'})}else fecha()}
+function rota(sobe){const q=new URLSearchParams(location.hash.slice(1)),k=q.get('c');if(k){detalhe(k);if(sobe)(q.get('v')==='hist'&&$('#hp')?$('#hp'):$('#det')).scrollIntoView({block:'start'})}else fecha()}
 function minha(){const box=$('#minha');let g=null;try{g=JSON.parse(localStorage.getItem('carteira-minha')||'null')}catch(e){}
   if(!g||!g.linhas?.length){box.innerHTML='<h3>Sua carteira <a href="minha.html">Montar</a></h3><p>Abra uma carteira abaixo e toque em “Montar a minha”: a ferramenta mostra o que comprar e vender.</p>';return}
   let tot=+g.caixa||0,bolsa=0;for(const l of g.linhas){const a=A.ativos[l.a];if(!a||!l.q)continue;const v=l.q*a.p;tot+=v;if(l.a!=='RF_CDI')bolsa+=v}
   box.innerHTML=`<h3>Sua carteira <a href="minha.html">Abrir</a></h3><div class="figs"><div><b>R$ ${esc(nf(tot,0))}</b><span>patrimônio</span></div><div><b>${esc(pc(tot?bolsa/tot:0,0))}</b><span>em ações</span></div></div><p>Preços de ${esc(A.data)}.</p>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c],[data-m],[data-rv],[data-cm],[data-cv],#volta');if(!b)return;
-  if(b.dataset.c){location.hash='c='+b.dataset.c;return}if(b.id==='volta'){location.hash='';return}
+  if(b.dataset.c){location.hash='c='+b.dataset.c+(e.target.closest('[data-h]')?'&v=hist':'');return}if(b.id==='volta'){location.hash='';return}
   if(b.dataset.m){MERC=b.dataset.m;lista();return}
   if(b.dataset.cm){CM=b.dataset.cm;compara();return}if(b.dataset.cv){CV=b.dataset.cv;compara();return}if(b.dataset.rv){RV=+b.dataset.rv;rota(false)}});
 window.addEventListener('hashchange',()=>rota(true));
@@ -347,6 +357,8 @@ let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!
     ['Fora da curva', 'Outliers', 'Fuera de serie'], ['Devolvem ao acionista', 'Shareholder yield', 'Devuelven al accionista'],
     ['Entre as que mais subiram na Nasdaq', 'Among the biggest gainers on the Nasdaq', 'Entre las que más subieron en el Nasdaq'], ['ainda dá prejuízo', 'still loss-making', 'todavía da pérdidas'], ['Lucro de', 'Earns', 'Beneficio de'],
     ['Prejuízo de', 'Loss of', 'Pérdida de'], ['prejuízo de', 'loss of', 'pérdida de'],
+    ['Tesouro', 'Treasury', 'Tesoro'],
+    ['Histórico mês a mês →', 'Month-by-month history →', 'Historial mes a mes →'],
     ['Nasdaq constante', 'Nasdaq Steady', 'Nasdaq constante'], ['Nasdaq explosiva', 'Nasdaq Explosive', 'Nasdaq explosiva'],
     ['Tecnologia e crescimento', 'Tech and growth', 'Tecnología y crecimiento'], ['Só a tendência', 'Trend only', 'Solo la tendencia'],
     ['As 20 empresas, entre as 100 maiores da Nasdaq, que mais lucram sobre o patrimônio, mais subiram no último ano e mostraram lucro subindo no último balanço.', 'The 20 companies, among the 100 largest on the Nasdaq, with the highest return on equity, the biggest gains in the last year and rising earnings in the latest report.', 'Las 20 empresas, entre las 100 mayores del Nasdaq, con mayor rentabilidad sobre el patrimonio, mayor alza en el último año y beneficio subiendo en el último balance.'],
