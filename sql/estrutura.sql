@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict s7B1YozWnhZWU6amqO5xMy7ZE5I3mdeM2h2SnrWwR2cDJdMhhkbZYtRq08JhIQV
+\restrict VDgDOxg79jyZk5UHNFsN9lFhClORFRWAymJRiR5vjzQMVw4clpuaHrjQ9dptsTU
 
 -- Dumped from database version 17.6
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg26.04+1)
@@ -8533,5 +8533,5 @@ CREATE POLICY voto_por ON public.voto FOR INSERT TO authenticated WITH CHECK (((
 -- PostgreSQL database dump complete
 --
 
-\unrestrict s7B1YozWnhZWU6amqO5xMy7ZE5I3mdeM2h2SnrWwR2cDJdMhhkbZYtRq08JhIQV
+\unrestrict VDgDOxg79jyZk5UHNFsN9lFhClORFRWAymJRiR5vjzQMVw4clpuaHrjQ9dptsTU
 
