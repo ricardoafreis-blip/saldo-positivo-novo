@@ -73,9 +73,9 @@ refresh_tokens | 327
 regra | 80
 resumo | 119
 retorno_dia | 10887
-rodada | 528
+rodada | 534
 rodada_gabarito | 1803
-rodada_papel | 4698
+rodada_papel | 4752
 s3_multipart_uploads | 0
 s3_multipart_uploads_parts | 0
 saml_providers | 0
