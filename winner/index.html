@@ -160,4 +160,7 @@ if(location.protocol.startsWith("http")){let ini=1,LG=-1;const vai=async()=>{try
  const at=document.activeElement,oc=at&&/SELECT|INPUT/.test(at.tagName);if(!oc&&LV&&!document.hidden){if(!rob&&aba=="hoje"&&di==L&&REF)REF();else if(rob&&od==LV.d){const y=scrollY;draw();scrollTo(0,y)}}
  if(aba=="gestor"&&!rob&&!document.hidden)gbusca();
  setTimeout(vai,LF>3?15000:2000)};vai()}
+// versao nova no ar: recarrega sozinha, sem ninguem mexendo, e volta para onde estava (no maximo 2 tentativas por versao)
+if(location.protocol.startsWith("http")){let ux=0;for(const e of["pointerdown","keydown","wheel","touchmove"])addEventListener(e,()=>ux=Date.now(),{passive:true});const SS=sessionStorage,ver=async()=>{try{const r=await fetch(location.pathname+"?v="+Date.now(),{method:"HEAD",cache:"no-store"}),n=Date.parse(r.headers.get("last-modified")),a=Date.parse(document.lastModified);if(r.ok&&n>a+1500&&(document.hidden||Date.now()-ux>8000)){const t=JSON.parse(SS.getItem("nova")||"[0,0]"),q=t[0]==n?t[1]:0;if(q<2){SS.setItem("nova",JSON.stringify([n,q+1]));SS.setItem("onde",JSON.stringify([gm,scrollY]));location.replace(location.pathname+"?v="+n+location.hash);return}}}catch(e){}setTimeout(ver,30000)};
+try{const o=JSON.parse(SS.getItem("onde"));if(o){SS.removeItem("onde");gm=o[0];setTimeout(()=>scrollTo(0,o[1]),4000)}}catch(e){}setTimeout(ver,5000)}
 </script></body></html>
